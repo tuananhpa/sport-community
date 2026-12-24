@@ -1,0 +1,28 @@
+# Environment & secrets
+.env
+.env.*
+*.pem
+
+# Dependencies & build outputs
+node_modules/
+.next/
+out/
+.wrangler/
+*.tsbuildinfo
+
+# Local backups & scratch
+backup-ui-*/
+.taste-skill/
+
+# Cloned third-party tool repos, compiled binaries & raw scrape dumps
+tools/google-maps-scraper/
+tools/unsplash-mcp-server/
+tools/claude-skills/
+tools/gmaps-*.jsonl
+tools/gmaps-test*
+tools/base-venues-gps.json
+*.exe
+
+# OS / Editor
+.DS_Store
+Thumbs.db

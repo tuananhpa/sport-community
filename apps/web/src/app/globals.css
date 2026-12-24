@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Palette taken from the subject: night turf and the chalk-pale ground of a lit pitch. */
+@theme {
+  --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-body-face), system-ui, sans-serif;
+
+  --color-chalk: #e5eedc;
+  --color-chalk-2: #d6e4c9;
+  --color-night: #0f2f23;
+  --color-night-2: #1d4d39;
+  --color-moss: #3c5d4b;
+  /* The orange training bib. It marks one thing everywhere: a place that still needs someone. */
+  --color-bib: #ff6a2b;
+  --color-bib-pale: #ffe9de;
+  --color-bib-ink: #9a3206;
+
+  /* app screens */
+  --color-ground: #f3f6f0;
+  --color-surface: #ffffff;
+  --color-raised: #f7f9f5;
+  --color-line: #e2e8dd;
+  --color-control: #c9d3c3;
+  --color-ink: #10231a;
+  --color-muted: #55655b;
+  --color-faint: #66766c;
+  --color-accent: #1e7a4a;
+  --color-accent-pale: #e2f3e8;
+  --color-warn-bg: #fff6df;
+  --color-warn-ink: #7a4b00;
+  --color-bad-bg: #ffecea;
+  --color-bad-ink: #8a1f1d;
+
+  --radius-card: 20px;
+  --radius-inner: 10px;
+  --radius-ctl: 8px;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: var(--color-ink); background: var(--color-ground); }
+/* Wide and heavy, like the number on a shirt. */
+.font-display { font-stretch: 112%; letter-spacing: -0.015em; text-wrap: balance; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.site :focus-visible { outline-color: currentColor; }
+::selection { background: var(--color-night); color: var(--color-chalk); }
+
+/* Site headings share the display face; sizes stay with each section. */
+.site h1, .site h2 { font-family: var(--font-display); font-weight: 800; font-stretch: 112%; letter-spacing: -0.015em; text-wrap: balance; }
+
+/* The motif: the half-way circle of a pitch, cut as a notch into a shape's top edge. */
+@layer components {
+.notch { position: relative; }
+.notch::before {
+  content: ""; position: absolute; z-index: 2; left: var(--notch-x, 50%); top: 0;
+  width: var(--notch, 160px); aspect-ratio: 1; border-radius: 50%;
+  background: var(--notch-bg, var(--color-chalk)); transform: translate(-50%, -50%);
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* The film: the frame that stays up while the chosen court is being built. */
+.film-hold { opacity: 0; transition: opacity .7s; }
+.film-hold[data-on] { opacity: 1; transition: none; animation: film-hold 6s linear both; }
+@keyframes film-hold { to { transform: scale(1.12); } }
+
+@keyframes sheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A gap in the line-up calls out, over and over. */
+@keyframes need { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rise { animation: rise .45s var(--ease-out-quint) both; }

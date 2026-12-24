@@ -1,0 +1,248 @@
+"use client";
+import Script from "next/script";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { CalendarCheck, MapPin, UserSearch } from "lucide-react";
+import { extractSportParam } from "@/lib/flow";
+import { sendCode, verifyCode } from "@/lib/otp";
+import { carrierOf, formatPhone, looksFake, maskPhone, normalizePhone } from "@/lib/phone";
+import { useStore } from "@/lib/store";
+import { ScreenSkeleton, Segmented, btn, card, cx, field, useHydrated } from "@/components/ui";
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+type Turnstile = { render(el: HTMLElement, o: { sitekey: string; callback(t: string): void }): string; reset(id?: string): void };
+declare global { interface Window { turnstile?: Turnstile } }
+
+/** Only paths of this site: "//evil.com" and full URLs are ignored. */
+function useNext() {
+  const raw = useSearchParams().get("next") ?? "";
+  return /^\/(?![/\\])/.test(raw) ? raw : "";
+}
+const PROFILE = "/tu-danh-gia/";
+function profileHref(next: string) {
+  const qs = new URLSearchParams();
+  const mon = extractSportParam(next);
+  if (mon) qs.set("mon", mon);
+  if (next) qs.set("next", next);
+  const q = qs.toString();
+  return q ? `${PROFILE}?${q}` : PROFILE;
+}
+
+/** Phone and password: how people sign in until the site can send SMS. */
+function Password() {
+  const router = useRouter();
+  const next = useNext();
+  const params = useSearchParams();
+  const act = useStore((s) => s.act);
+  const [mode, setMode] = useState<"in" | "up">(params.get("moi") !== null ? "up" : "in");
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [pass, setPass] = useState("");
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const clean = normalizePhone(phone);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clean || looksFake(clean)) return setErr("Số di động chưa đúng, ví dụ 0901 234 567.");
+    if (mode === "up" && name.trim().length < 2) return setErr("Nhập tên mọi người gọi bạn.");
+    if (pass.length < 8) return setErr("Mật khẩu cần từ 8 ký tự.");
+    setErr("");
+    setBusy(true);
+    const r = await act(mode === "up" ? "register" : "login", { phone: clean, name: name.trim(), pass }, true);
+    setBusy(false);
+    if (!r.ok) { if (r.code === "taken") setMode("in"); return setErr(r.error); }
+    const me = useStore.getState().me;
+    // Without a profile nobody can find or place you, so that comes first; the page they came from waits.
+    if (me && !Object.keys(me.skills).length && !next.startsWith("/quan-ly")) router.push(profileHref(next));
+    else router.push(next || "/keo/");
+  };
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="[&>div]:grid [&>div]:w-full [&>div]:grid-cols-2"><Segmented label="Bạn đã có tài khoản chưa" value={mode} onChange={(m) => { setMode(m); setErr(""); }} options={[{ value: "in", label: "Đăng nhập" }, { value: "up", label: "Tạo tài khoản" }]} /></div>
+      <div>
+        <label htmlFor="phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại</label>
+        <input id="phone" inputMode="tel" autoComplete="username" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-12 text-[18px]")} />
+        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Người chơi khác không thấy số này.</p>}
+      </div>
+      {mode === "up" && (
+        <div>
+          <label htmlFor="name" className="mb-1.5 block text-[15px] font-medium">Tên mọi người gọi bạn</label>
+          <input id="name" autoComplete="nickname" placeholder="Ví dụ: Minh Anh" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
+        </div>
+      )}
+      <div>
+        <div className="mb-1.5 flex items-baseline justify-between gap-3">
+          <label htmlFor="pass" className="text-[15px] font-medium">Mật khẩu</label>
+          <button type="button" onClick={() => setShow(!show)} className="text-[14px] text-muted hover:text-ink" aria-pressed={show}>{show ? "Ẩn" : "Hiện"}</button>
+        </div>
+        <input id="pass" type={show ? "text" : "password"} autoComplete={mode === "up" ? "new-password" : "current-password"} value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
+        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Từ 8 ký tự.</p>}
+      </div>
+      {err && <p role="alert" className="text-[15px] text-bad-ink">{err}</p>}
+      <button className={cx(btn.primary, "h-12 w-full")} disabled={busy}>{busy ? "Đang xử lý…" : mode === "up" ? "Tạo tài khoản" : "Đăng nhập"}</button>
+      <p className="text-center text-[14px] text-muted">{mode === "in" ? <>Quên mật khẩu? <Link href="/lien-he/" className="font-medium text-accent hover:underline">Nhắn admin</Link></> : <>Tạo tài khoản là bạn đồng ý với <Link href="/terms/" className="font-medium text-accent hover:underline">điều khoản</Link> và <Link href="/privacy/" className="font-medium text-accent hover:underline">quyền riêng tư</Link>.</>}</p>
+    </form>
+  );
+}
+
+/** Phone and a code by SMS. */
+function Sms() {
+  const router = useRouter();
+  const next = useNext();
+  const me = useStore((s) => s.me);
+  const act = useStore((s) => s.act);
+  const [step, setStep] = useState<"phone" | "otp" | "name">("phone");
+  const [phone, setPhone] = useState(me?.phone ?? "");
+  const [otp, setOtp] = useState("");
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [wait, setWait] = useState(0);
+  const proof = useRef("");
+  const robot = useRef<HTMLDivElement>(null);
+  const token = useRef<string>(undefined);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const clean = normalizePhone(phone);
+  const send = async () => {
+    if (!clean) return setErr("Số di động chưa đúng, ví dụ 0901 234 567.");
+    if (looksFake(clean)) return setErr("Số này trông không thật. Nhập số bạn đang dùng.");
+    setErr("");
+    setBusy(true);
+    const r = await sendCode(clean, token.current);
+    setBusy(false);
+    window.turnstile?.reset();
+    if (!r.ok) { if (r.retry) setWait(r.retry); return setErr(r.message); }
+    setOtp("");
+    setLocked(false);
+    setWait(60);
+    setStep("otp");
+  };
+  const enter = async (as?: string) => {
+    setBusy(true);
+    const r = await act("login-sms", { proof: proof.current, name: as }, true);
+    setBusy(false);
+    if (!r.ok) return setErr(r.error);
+    if (r.needName) return setStep("name");
+    router.push(Object.keys(useStore.getState().me?.skills ?? {}).length ? next || "/keo/" : profileHref(next));
+  };
+  const check = async (code: string) => {
+    if (busy || !clean) return;
+    setBusy(true);
+    const r = await verifyCode(clean, code);
+    setBusy(false);
+    if (!r.ok) { setErr(r.message); setLocked(!!r.locked); setOtp(""); return; }
+    setErr("");
+    proof.current = r.token;
+    await enter();
+  };
+
+  return (
+    <>
+      {SITE_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={() => { if (robot.current && !robot.current.childElementCount) window.turnstile?.render(robot.current, { sitekey: SITE_KEY, callback: (t) => { token.current = t; } }); }} />}
+          {step === "phone" && (
+            <form onSubmit={(e) => { e.preventDefault(); send(); }}>
+              <label htmlFor="phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại</label>
+              <input id="phone" inputMode="tel" autoComplete="tel" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-14 text-[20px]")} aria-invalid={!!err} aria-describedby="phone-note" />
+              <p id="phone-note" role={err ? "alert" : undefined} className={cx("mt-1.5 min-h-[21px] text-[14px]", err ? "text-bad-ink" : "text-muted")}>{err || (clean ? `Đầu số ${carrierOf(clean)}` : "Số di động Việt Nam, 10 số.")}</p>
+              <div ref={robot} />
+              <button className={cx(btn.primary, "mt-3 h-12 w-full")} disabled={busy || wait > 0}>{busy ? "Đang gửi…" : wait ? `Gửi lại sau ${wait}s` : "Gửi mã 6 số"}</button>
+            </form>
+          )}
+          {step === "otp" && clean && (
+            <form onSubmit={(e) => { e.preventDefault(); if (otp.length === 6) check(otp); }}>
+              <label htmlFor="otp" className="mb-1.5 block text-[15px] font-medium">Mã 6 số gửi tới {maskPhone(clean)}</label>
+              <div className="relative">
+                {/* One real input under six drawn boxes, so paste, autofill and screen readers behave. */}
+                <input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} disabled={locked} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setOtp(v); if (v) setErr(""); if (v.length === 6) check(v); }} className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0" aria-describedby="otp-note" aria-invalid={!!err} />
+                <div aria-hidden="true" className="group grid grid-cols-6 gap-2">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <span key={i} className={cx("num grid h-14 place-items-center rounded-[10px] border-2 font-display text-[24px] font-extrabold transition-colors", err ? "border-bad-ink/50" : i === otp.length ? "border-ink" : otp[i] ? "border-control" : "border-line", locked && "opacity-50")}>{otp[i]}</span>
+                  ))}
+                </div>
+              </div>
+              <p id="otp-note" role={err ? "alert" : undefined} className={cx("mt-2 min-h-[21px] text-[14px]", err ? "text-bad-ink" : "text-muted")}>{err || (busy ? "Đang kiểm tra…" : "Mã hết hạn sau 5 phút. Đừng đọc mã cho ai.")}</p>
+              <div className="mt-4 flex justify-between text-[15px]">
+                <button type="button" className="text-muted hover:text-ink" onClick={() => { setStep("phone"); setOtp(""); setErr(""); }}>Đổi số</button>
+                <button type="button" className="font-medium text-accent disabled:text-faint" disabled={wait > 0 || busy} onClick={send}>{wait ? `Gửi lại sau ${wait}s` : "Gửi lại mã"}</button>
+              </div>
+            </form>
+          )}
+          {step === "name" && clean && (
+            <form onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return setErr("Nhập tên hiển thị, ít nhất 2 ký tự."); enter(name.trim()); }}>
+              <p className="mb-4 rounded-[10px] bg-accent-pale px-3 py-2.5 text-[15px] font-medium text-accent">Đã xác thực {formatPhone(clean)}</p>
+              <label htmlFor="name" className="mb-1.5 block text-[15px] font-medium">Tên mọi người gọi bạn</label>
+              <input id="name" autoFocus autoComplete="nickname" placeholder="Ví dụ: Minh Anh" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} className={cx(field, "h-12")} />
+              {err && <p role="alert" className="mt-1.5 text-[14px] text-bad-ink">{err}</p>}
+              <button className={cx(btn.primary, "mt-4 h-12 w-full")} disabled={busy}>Tiếp tục</button>
+            </form>
+          )}
+    </>
+  );
+}
+
+const AFTER = [
+  { icon: UserSearch, title: "Tạo hồ sơ cá nhân", text: "Chọn môn, trình độ, vị trí và vài điểm mạnh (mất 30 giây)." },
+  { icon: MapPin, title: "Tìm sân hoặc vào kèo ngay", text: "Đi thẳng tới danh sách sân gần bạn hoặc kèo đang thiếu người." },
+  { icon: CalendarCheck, title: "Nhận lời mời & ra sân", text: "Chủ kèo thấy hồ sơ sẽ mời đúng vị trí, vào kèo là có nhóm chat." },
+];
+
+function Login() {
+  const next = useNext();
+  const me = useStore((s) => s.me);
+  const sms = useStore((s) => s.sms);
+  const wantVenue = next.startsWith("/san");
+  const wantMatch = next.startsWith("/keo");
+  if (me && !me.mustVerify) {
+    const hasProfile = Object.keys(me.skills).length > 0;
+    return (
+      <div className={cx(card, "max-w-[480px] p-6")}>
+        <h1 className="font-display text-[26px] font-extrabold leading-tight">Bạn đang đăng nhập</h1>
+        <p className="mt-1 text-muted">{me.name} · {formatPhone(me.phone)}</p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {!hasProfile ? (
+            <Link href={profileHref(next)} className={btn.primary}>Tạo hồ sơ cá nhân</Link>
+          ) : (
+            <>
+              <Link href={next || "/keo/"} className={btn.primary}>{wantVenue ? "Tìm sân ngay" : "Tìm kèo ngay"}</Link>
+              <Link href={wantVenue ? "/keo/" : "/san/"} className={btn.ghost}>{wantVenue ? "Tìm kèo" : "Tìm sân"}</Link>
+            </>
+          )}
+          <Link href="/tai-khoan/" className={btn.ghost}>Tài khoản</Link>
+        </div>
+      </div>
+    );
+  }
+  const heading = me?.mustVerify ? "Xác thực số điện thoại" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
+  return (
+    <div className="mx-auto grid max-w-[940px] gap-6 pt-2 lg:grid-cols-[440px_1fr] lg:gap-14">
+      <div>
+        <h1 className="font-display text-[30px] font-extrabold leading-[1.1] sm:text-[36px]">{heading}</h1>
+        <div className={cx(card, "mt-5 p-5")}>{sms ? <Sms /> : <Password />}</div>
+      </div>
+      <aside className="self-start rounded-[20px] bg-night p-6 text-white lg:mt-[76px]">
+        <h2 className="font-display text-[22px] font-extrabold leading-tight">Đăng nhập xong đi tiếp thế nào?</h2>
+        <ol className="mt-5 space-y-5">
+          {AFTER.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex items-start gap-3.5"><span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-bib text-[#2a0d00]"><Icon size={22} /></span><span><b className="block font-semibold">{title}</b><span className="text-[15px] text-white/80">{text}</span></span></li>
+          ))}
+        </ol>
+      </aside>
+    </div>
+  );
+}
+
+function Ready() {
+  return useHydrated() ? <Login /> : <ScreenSkeleton />;
+}
+
+export default function Page() {
+  return <Suspense><Ready /></Suspense>;
+}

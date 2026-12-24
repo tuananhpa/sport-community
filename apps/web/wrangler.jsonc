@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sport-community",
+  "account_id": "42a329bcd1bb4efa8f00aca84d43a537",
+  "compatibility_date": "2026-12-01",
+  "main": "worker/index.ts",
+  "durable_objects": { "bindings": [{ "name": "OTP", "class_name": "OtpGate" }, { "name": "DESK", "class_name": "Desk" }, { "name": "SITE", "class_name": "Site" }] },
+  "migrations": [{ "tag": "otp-1", "new_sqlite_classes": ["OtpGate"] }, { "tag": "desk-1", "new_sqlite_classes": ["Desk"] }, { "tag": "site-1", "new_sqlite_classes": ["Site"] }],
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
