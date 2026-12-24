@@ -590,11 +590,13 @@ export async function createFilm(canvas: HTMLCanvasElement, labels: HTMLElement[
       const isHubPin = a.b <= 1.9;
       const mobileFloor = isHubPin ? H - 340 : H - 210;
       const hideOnMobileText = portrait && isHubPin && rawY > mobileFloor;
-      // On wide screens the left side belongs to the words; on phones the bottom belongs to the headline and sport pills.
-      const vis = Math.abs(v.x) > 1.02 || v.z > 1 || (!portrait && v.x < -0.22) || hideOnMobileText ? 0 : smooth(a.a - 0.06, a.a, T) * (1 - smooth(a.b, a.b + 0.06, T)) * (dive ? 1 - smooth(0.1, 0.4, dive.k) : 1);
+      // Keep floating 3D pins clear of the left headline column even on narrower desktop/tablet windows.
+      const leftGuard = W < 1024 ? 0.14 : W < 1280 ? 0.0 : -0.14;
+      const vis = Math.abs(v.x) > 1.02 || v.z > 1 || (!portrait && v.x < leftGuard) || hideOnMobileText ? 0 : smooth(a.a - 0.06, a.a, T) * (1 - smooth(a.b, a.b + 0.06, T)) * (dive ? 1 - smooth(0.1, 0.4, dive.k) : 1);
       if (vis < 0.01) { if (a.el.style.visibility !== "hidden") { a.el.style.visibility = "hidden"; a.el.style.opacity = "0"; } continue; }
-      // Labels stay whole and clear of top bar and bottom floating pills.
-      const px = clamp((v.x * 0.5 + 0.5) * W, a.w / 2 + 12, W - a.w / 2 - 12);
+      // Labels stay whole and clear of top bar, left headline, and bottom floating pills.
+      const minX = !portrait ? Math.max(a.w / 2 + 12, W * ((leftGuard + 1) * 0.5) + a.w / 2 + 8) : a.w / 2 + 12;
+      const px = clamp((v.x * 0.5 + 0.5) * W, minX, W - a.w / 2 - 12);
       const py = clamp(rawY, 68, portrait ? mobileFloor : H - 72);
       a.el.style.visibility = "visible";
       a.el.style.opacity = String(vis);

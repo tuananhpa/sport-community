@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MessageCircle, Radio } from "lucide-react";
+import { Copy, KeyRound, MessageCircle, Radio } from "lucide-react";
 import { DISTRICTS, LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { positionOf, type SportProfile } from "@/lib/skills";
@@ -14,6 +14,7 @@ import { Avatar, Segmented, Sheet, Title, btn, card, cx, field, useToast } from 
 function Account() {
   const router = useRouter();
   const me = useStore((s) => s.me)!;
+  const sms = useStore((s) => s.sms);
   const trusted = useStore((s) => s.trusted);
   const safetyWatch = useStore((s) => s.safetyWatch);
   const { act, setTrusted, setSafetyWatch } = useStore.getState();
@@ -21,6 +22,9 @@ function Account() {
   const [name, setName] = useState(me.name);
   const [areas, setAreas] = useState<string[]>(me.areas?.length ? me.areas : me.area ? [me.area] : [DISTRICTS[0].label]);
   const [friend, setFriend] = useState(trusted ?? { name: "", phone: "" });
+  const [curPass, setCurPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [recovery, setRecovery] = useState<string | null>(null);
   const [del, setDel] = useState(false);
   const [err, setErr] = useState("");
   const rated = SPORTS.flatMap((s) => (me.skills[s.id] ? [[s.id, me.skills[s.id]!] as [SportId, SportProfile]] : []));
@@ -149,6 +153,51 @@ function Account() {
           <button className={cx(btn.primary, "self-end")}>Lưu</button>
         </form>
       </section>
+
+      {!sms && (
+        <section className={cx(card, "p-5")} aria-labelledby="mk">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="mk" className="font-semibold flex items-center gap-2"><KeyRound size={17} className="text-accent" />Mật khẩu & mã khôi phục</h2>
+            <button
+              type="button"
+              onClick={async () => {
+                const r = await act("new-recovery", {});
+                if (r.ok && r.recoveryCode) { setRecovery(r.recoveryCode); toast("Đã tạo mã khôi phục mới"); }
+              }}
+              className={cx(btn.ghost, "h-9 px-3 text-[13px]")}
+            >
+              Tạo mã khôi phục
+            </button>
+          </div>
+          <p className="mt-1 text-[14px] text-muted">Dùng mã khôi phục 8 ký tự để tự đặt lại mật khẩu ngay trên trang Đăng nhập nếu quên.</p>
+          {recovery && (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-inner border border-accent/30 bg-accent-pale/50 px-3.5 py-2.5">
+              <code className="num text-[18px] font-extrabold tracking-[0.12em] text-ink">{recovery}</code>
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(recovery); toast("Đã copy mã khôi phục"); }} className="inline-flex h-8 items-center gap-1 rounded-ctl border border-control bg-surface px-2.5 text-[13px] font-medium hover:bg-raised">
+                <Copy size={13} />Copy
+              </button>
+            </div>
+          )}
+          <form
+            className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (newPass.length < 8) return toast("Mật khẩu mới cần từ 8 ký tự");
+              const r = await act("change-password", { currentPass: curPass, newPass });
+              if (r.ok) {
+                setCurPass("");
+                setNewPass("");
+                if (r.recoveryCode) setRecovery(r.recoveryCode);
+                toast("Đã đổi mật khẩu");
+              }
+            }}
+          >
+            <label className="text-[14px] text-muted">Mật khẩu hiện tại<input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} className={cx(field, "mt-1")} /></label>
+            <label className="text-[14px] text-muted">Mật khẩu mới (từ 8 ký tự)<input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} className={cx(field, "mt-1")} /></label>
+            <button className={cx(btn.primary, "self-end")}>Đổi mật khẩu</button>
+          </form>
+        </section>
+      )}
 
       <section className={cx(card, "flex flex-wrap items-center justify-between gap-3 p-5")} aria-labelledby="vt">
         <div><h2 id="vt" className="font-semibold">Vai trò sử dụng</h2><p className="text-[15px] text-muted">Chủ sân đăng sân, xem lịch và xác nhận giờ đặt.</p></div>

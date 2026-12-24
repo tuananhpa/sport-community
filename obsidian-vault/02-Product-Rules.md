@@ -2,11 +2,10 @@
 
 Liên kết: [[00-Home]] · [[01-Architecture]] · [[03-Copywriting-And-AI-Rules]]
 
-## 1. Luồng vào app
-- Mọi nút **Tìm sân** / **Tìm kèo** trên trang giới thiệu đi qua `startFlowHref`:
-  - Chưa đăng nhập → `/dang-nhap/?next=...`
-  - Đã đăng nhập nhưng chưa có hồ sơ → `/tu-danh-gia/?mon=...&next=...`
-  - Đã có hồ sơ → vào thẳng trang đích.
+## 1. Luồng vào app & Quên mật khẩu
+- **Xem tự do:** Các trang `/san/`, `/keo/`, `/nguoi-choi/` mở trực tiếp không chặn đăng nhập (`startFlowHref` chỉ chuyển hướng `/dang-nhap/` khi người dùng thực hiện hành động cần tài khoản như vào kèo, mở kèo `/keo/tao/`, đặt sân `/dat-san/`, xem lịch `/lich-cua-toi/`, nhóm chat `/nhom/`).
+- **Quên mật khẩu tự phục vụ:** Khi đăng ký hoặc tạo mới trong `/tai-khoan/`, hệ thống cấp **mã khôi phục 8 ký tự** (`XXXX-XXXX`, lưu dạng SHA-256 trên server). Người dùng tự đặt lại mật khẩu ngay tại `/dang-nhap/` (chống brute-force theo IP & SĐT, tự xoay mã khôi phục mới và thu hồi phiên cũ sau khi đổi). Trường hợp chưa lưu mã mới cần nhắn admin.
+- **Sắp xếp giá sân:** Chỉ hiển thị bộ lọc **Rẻ nhất** khi danh sách sân có sân đã công khai giá thật.
 
 ## 2. Kèo & Quyền chủ kèo
 - **Trạng thái tham gia:** Chỉ có **Tham gia** (hoặc vào hàng chờ nếu đầy) và **Hủy tham gia**. Đã bỏ hoàn toàn **Có thể tham gia**.

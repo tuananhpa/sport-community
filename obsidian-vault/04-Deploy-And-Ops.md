@@ -24,9 +24,15 @@ npx wrangler deploy
 
 ## Cấu hình Cloudinary CDN
 - **Cloud Name:** `tnywhbyp` (lưu tại `apps/web/.env.local` [gitignored] và Cloudflare Worker secrets `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`).
-- Toàn bộ 60 sân (52 sân crawl + 8 sân gốc) phục vụ ảnh trực tiếp từ Cloudinary CDN (`f_auto,q_auto`, thumbnail `w_640,c_fill`); upload mới qua `/api/img` tự động đẩy lên Cloudinary.
+- Toàn bộ 200 sân thể thao thật phục vụ ảnh trực tiếp từ Cloudinary CDN (`f_auto,q_auto`, thumbnail `w_640,c_fill`); upload mới qua `/api/img` tự động đẩy lên Cloudinary.
 
 ## Lịch sử triển khai gần nhất
+- **Version `15ceb92e-b604-4a2d-8ac2-d215c244846d`**: Rà soát & sửa toàn bộ danh sách kiểm toán sản phẩm:
+  - Xóa hoàn toàn 8 sân mẫu cũ dùng ảnh nước ngoài & SĐT trùng (`BASE_VENUES`); đồng bộ live SQLite `seeded_vn_v7` giữ sạch **200 sân Việt Nam thật** (192 sân có SĐT xác thực, xóa sạch 195 chuỗi điểm đánh giá không rõ nguồn gốc, sửa 2 SĐT trùng khác chuỗi).
+  - Bỏ chặn đăng nhập thừa trên trang chủ — cho xem tự do `/san/`, `/keo/`, `/nguoi-choi/`, chỉ hỏi đăng nhập khi vào/mở kèo hoặc đặt sân.
+  - Gắn nhãn **Ví dụ** rõ ràng cho danh sách người chơi mẫu trên trang chủ; ẩn lựa chọn **Rẻ nhất** khi chưa có sân công khai giá.
+  - Tạo ảnh xem trước chia sẻ `1200×630` (`/assets/og-share.png`) và gắn OpenGraph + Twitter Card đầy đủ cho trang chủ và các trang con (`/san/`, `/keo/`, `/keo/xem/`, `/nguoi-choi/`).
+  - Sửa 5 lỗi UI/UX: chuyển nút **Hỏi đáp** vào sidebar desktop (không còn che chữ/SĐT), chống đè nhãn **Bóng bàn** lên tiêu đề khi cửa sổ hẹp, rút gọn chiều dài phim 3D trên mobile (`300svh`), thêm trang 404 tiếng Việt (`not-found.tsx`), và bổ sung tính năng **tự đặt lại mật khẩu bằng mã khôi phục 8 ký tự** (cả Worker API + UI đăng nhập/tài khoản).
 - **Version `3bf7515f-ca6e-4b67-8619-50a0f22c4cc7`**: Mở rộng dữ liệu sân quy mô lớn bằng `google-maps-scraper.exe` và lọc sạch shop giày/dụng cụ — tổng **208 sân thể thao thật đang hoạt động** trên TP.HCM, Đồng Nai và Hà Nội (200 sân Google Maps + 8 sân gốc), **200/208 sân có SĐT thật** (hỗ trợ cả di động lẫn máy bàn `028`/`024`/`0251`, chỉ hiện nút Zalo cho số di động), **204/208 sân có nhiều ảnh thật** (tổng **793 ảnh thật** trên **Cloudinary CDN `tnywhbyp`**), đồng bộ SQLite qua `seeded_vn_v6`.
 - **Version `db3eb337-62ff-4e81-b610-f376a6cd9afe`**: Chuyển toàn bộ ảnh sân sang **Cloudinary CDN (`tnywhbyp`)** — upload 52/52 ảnh sân crawl + 12/12 ảnh sân gốc, nạp 4 secret Cloudinary trên Cloudflare Worker để `/api/img` upload trực tiếp lên Cloudinary, bật tự động resize WebP/AVIF thumbnail `f_auto,q_auto,w_640,c_fill` (`seeded_vn_v4`).
 - **Version `aca55b68-7b55-49b2-bd20-4641365df302`**: Gỡ hoàn toàn thẻ **An toàn khi đi kèo** (`SafetyCard`) khỏi trang chi tiết kèo (giữ `SafetyMonitor` chạy ngầm hoàn toàn), chuyển phần nhập **Tên & SĐT người thân** kèm giải thích rõ ràng vào trang **Hồ sơ cá nhân** (`/tu-danh-gia/`) và **Tài khoản** (`/tai-khoan/`); sửa lỗi hàm `thumb()` không trỏ sai 52 ảnh mới trong `/assets/venues/` sang `/assets/sm/venues/` và xóa lặp tên tỉnh/thành trên 21 địa chỉ (`seeded_vn_v3`).

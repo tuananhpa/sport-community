@@ -123,12 +123,14 @@ describe("one-time code", () => {
 });
 
 describe("start flow routing", () => {
-  it("routes guests to login, users without profile to profile setup, and ready users straight to target", () => {
-    expect(startFlowHref("/san/?mon=bong-da", null)).toBe("/dang-nhap/?next=%2Fsan%2F%3Fmon%3Dbong-da");
-    const noProfile = { id: "u1", name: "An", phone: "0901234568", role: "player" as const, verified: "sms" as const, open: true, area: "Quận 1", areas: ["Quận 1"], showPhone: false, skills: {} };
-    expect(startFlowHref("/san/?mon=bong-da", noProfile)).toBe("/tu-danh-gia/?mon=bong-da&next=%2Fsan%2F%3Fmon%3Dbong-da");
-    const ready = { ...noProfile, skills: { "bong-da": { positions: ["cf"], ratings: rate({ shoot: 4 }) } } };
-    expect(startFlowHref("/san/?mon=bong-da", ready)).toBe("/san/?mon=bong-da");
+  it("lets guests browse public pages freely and routes account actions to login", () => {
+    expect(startFlowHref("/san/?mon=bong-da", null)).toBe("/san/?mon=bong-da");
+    expect(startFlowHref("/keo/", null)).toBe("/keo/");
+    expect(startFlowHref("/nguoi-choi/", null)).toBe("/nguoi-choi/");
+    expect(startFlowHref("/keo/tao/?mon=bong-da", null)).toBe("/dang-nhap/?next=%2Fkeo%2Ftao%2F%3Fmon%3Dbong-da");
+    expect(startFlowHref("/dat-san/", null)).toBe("/dang-nhap/?next=%2Fdat-san%2F");
+    const ready = { id: "u1", name: "An", phone: "0901234568", role: "player" as const, verified: "sms" as const, open: true, area: "Quận 1", areas: ["Quận 1"], showPhone: false, skills: { "bong-da": { positions: ["cf"], ratings: rate({ shoot: 4 }) } } };
+    expect(startFlowHref("/keo/tao/?mon=bong-da", ready)).toBe("/keo/tao/?mon=bong-da");
     expect(extractSportParam("/keo/?mon=pickleball")).toBe("pickleball");
     expect(extractSportParam("/san/")).toBeNull();
   });

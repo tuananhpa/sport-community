@@ -47,7 +47,7 @@ const photo = (x: unknown) => {
 };
 const photos = (x: unknown, max: number) => (Array.isArray(x) ? x.map(photo).filter((p): p is string => !!p).slice(0, max) : []);
 
-type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean };
+type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string };
 type User = { id: string; phone: string; salt: string; hash: string; name: string; area: string; role: Role; verified: "sms" | "admin" | null; banned: number; open: number; data: string; created: number; seen: number };
 type Op = Record<string, unknown> & { op: string };
 export type Call = Op & { token?: string; sms?: boolean; look?: string; thread?: string; rev?: number; as?: string };
@@ -90,7 +90,7 @@ export class SiteDb {
       }
       this.sql.exec("INSERT INTO settings VALUES('seeded_vn_v1','1')");
     }
-    if (!this.one("SELECT 1 x FROM settings WHERE k='seeded_vn_v6'")) {
+    if (!this.one("SELECT 1 x FROM settings WHERE k='seeded_vn_v7'")) {
       const keep = new Set(VENUES.map((v) => v.slug));
       for (const r of this.all<{ slug: string; owner: string }>("SELECT slug, owner FROM venues")) {
         if (!r.owner && !keep.has(r.slug)) this.sql.exec("DELETE FROM venues WHERE slug=?", r.slug);
@@ -101,7 +101,7 @@ export class SiteDb {
           this.putVenue({ ...v, sample: true, status: "published" });
         }
       }
-      this.sql.exec("INSERT OR REPLACE INTO settings VALUES('seeded_vn_v6','1')");
+      this.sql.exec("INSERT OR REPLACE INTO settings VALUES('seeded_vn_v7','1')");
     }
   }
 
@@ -181,13 +181,25 @@ export class SiteDb {
   private name(x: unknown) { const n = str(x, 40).replace(/[<>\n]/g, ""); if (n.length < 2) throw new Fail("Nhập tên hiển thị, ít nhất 2 ký tự."); return n; }
   private pass(x: unknown) { const p = String(x ?? ""); if (p.length < 8 || p.length > 100) throw new Fail("Mật khẩu cần từ 8 ký tự."); return p; }
   private phone(x: unknown) { const p = normalizePhone(String(x ?? "")); if (!p || looksFake(p)) throw new Fail("Số di động chưa đúng. Nhập số bạn đang dùng, 10 số."); return p; }
-  private async addUser(o: { phone: string; name: string; pass?: string; verified?: "sms" | "admin"; role?: Role; area?: string }) {
+  private genRecoveryCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const rnd = crypto.getRandomValues(new Uint8Array(8));
+    let out = "";
+    for (let i = 0; i < 8; i++) out += alphabet[rnd[i] % alphabet.length];
+    return `${out.slice(0, 4)}-${out.slice(4)}`;
+  }
+  private cleanRecovery(raw: unknown) {
+    return String(raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+  private async addUser(o: { phone: string; name: string; pass?: string; verified?: "sms" | "admin"; role?: Role; area?: string; recoveryCode?: string }) {
     const id = uid("u");
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const hash = o.pass ? await hashPass(o.pass, salt) : "";
+    const dataObj: UserData = {};
+    if (o.recoveryCode) dataObj.recoveryHash = await sha(`${salt}:${this.cleanRecovery(o.recoveryCode)}`);
     // Checked again after the wait above: two sign-ups with one number must not both pass.
     if (this.one("SELECT 1 x FROM users WHERE phone=?", o.phone)) throw new Fail("Số này đã có tài khoản. Bạn đăng nhập nhé.", "taken", 409);
-    this.sql.exec("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,0,1,'{}',?,?)", id, o.phone, salt, hash, o.name, o.area ?? "Quận 3", o.role ?? "player", o.verified ?? null, this.now(), this.now());
+    this.sql.exec("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,0,1,?,?,?)", id, o.phone, salt, hash, o.name, o.area ?? "Quận 3", o.role ?? "player", o.verified ?? null, JSON.stringify(dataObj), this.now(), this.now());
     return id;
   }
 
@@ -259,7 +271,8 @@ export class SiteDb {
     if (c.op === "register") {
       if (c.sms) throw new Fail("Trang đang dùng mã SMS để đăng nhập.");
       const name = this.name(c.name), pass = this.pass(c.pass), phone = this.phone(c.phone);
-      return { token: await this.open(await this.addUser({ phone, name, pass })) };
+      const recoveryCode = this.genRecoveryCode();
+      return { token: await this.open(await this.addUser({ phone, name, pass, recoveryCode })), recoveryCode };
     }
     if (c.op === "login") {
       const u = this.one<User>("SELECT * FROM users WHERE phone=?", normalizePhone(String(c.phone ?? "")) ?? "");
@@ -268,6 +281,27 @@ export class SiteDb {
       if (!u || !u.hash || h !== u.hash) throw new Fail("Số điện thoại hoặc mật khẩu chưa đúng.", "login", 401);
       if (u.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
       return { token: await this.open(u.id) };
+    }
+    if (c.op === "reset-password") {
+      if (c.sms) throw new Fail("Trang đang dùng mã SMS, bạn đăng nhập trực tiếp bằng mã SMS nhé.");
+      const phone = normalizePhone(String(c.phone ?? "")) ?? "";
+      const codeIn = this.cleanRecovery(c.code);
+      const newPass = this.pass(c.pass);
+      const u = this.one<User>("SELECT * FROM users WHERE phone=?", phone);
+      const data = u ? this.userData(u) : {};
+      const expected = data.recoveryHash || "";
+      const given = await sha(`${u?.salt || "none"}:${codeIn}`);
+      if (!u || !expected || codeIn.length !== 8 || given !== expected) {
+        throw new Fail("Số điện thoại hoặc mã khôi phục chưa đúng.", "reset", 401);
+      }
+      if (u.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
+      const nextCode = this.genRecoveryCode();
+      const newSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const newHash = await hashPass(newPass, newSalt);
+      const nextData: UserData = { ...data, recoveryHash: await sha(`${newSalt}:${this.cleanRecovery(nextCode)}`) };
+      this.sql.exec("UPDATE users SET salt=?, hash=?, data=? WHERE id=?", newSalt, newHash, JSON.stringify(nextData), u.id);
+      this.sql.exec("DELETE FROM sessions WHERE user=?", u.id);
+      return { token: await this.open(u.id), recoveryCode: nextCode };
     }
     // Only worker/index.ts sends this, after it has checked the signed proof itself.
     if (c.op === "phone-proved") {
@@ -354,6 +388,27 @@ export class SiteDb {
         return {};
       }
       case "delete-me": this.dropUser(u.id); return { token: null };
+      case "change-password": {
+        if (c.sms) throw new Fail("Tài khoản đăng nhập bằng SMS không dùng mật khẩu.");
+        const curPass = String(c.currentPass ?? "").slice(0, 100);
+        const newPass = this.pass(c.newPass);
+        const h = await hashPass(curPass, u.salt || "none");
+        if (!u.hash || h !== u.hash) throw new Fail("Mật khẩu hiện tại chưa đúng.", "login", 401);
+        const newSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
+        const newHash = await hashPass(newPass, newSalt);
+        const data = this.userData(u);
+        const nextCode = this.genRecoveryCode();
+        const nextData: UserData = { ...data, recoveryHash: await sha(`${newSalt}:${this.cleanRecovery(nextCode)}`) };
+        this.sql.exec("UPDATE users SET salt=?, hash=?, data=? WHERE id=?", newSalt, newHash, JSON.stringify(nextData), u.id);
+        return { recoveryCode: nextCode };
+      }
+      case "new-recovery": {
+        const data = this.userData(u);
+        const nextCode = this.genRecoveryCode();
+        const nextData: UserData = { ...data, recoveryHash: await sha(`${u.salt}:${this.cleanRecovery(nextCode)}`) };
+        this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify(nextData), u.id);
+        return { recoveryCode: nextCode };
+      }
 
       case "create-match": {
         play();

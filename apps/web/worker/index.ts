@@ -250,6 +250,7 @@ async function app(req: Request, env: Env, url: URL): Promise<Response> {
   const ip = ipOf(req);
   const spend = async (key: string, max: number) => (await gate(env, key, { op: "request", max, cooldown: 0 })).ok;
   if (op === "login" && !((await spend(`login:${ip}`, 40)) && (await spend(`login:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 20)))) return tooMany();
+  if (op === "reset-password" && !((await spend(`reset:${ip}`, 10)) && (await spend(`reset:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 5)))) return tooMany();
   if (op === "register" && !(await spend(`register:${ip}`, 20))) return tooMany();
   if ((op === "contact" || op === "lead") && !(await spend(`contact:${ip}`, 8))) return tooMany();
   const call = { ...body, token: session(req), sms: ready(env) };

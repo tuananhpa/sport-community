@@ -103,6 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <NavLink key={n.href} {...n} badge={n.href === "/nhom/" ? unreadChats : undefined} />
             ))}
             <NavLink href="/thong-bao/" label="Thông báo" icon={Bell} badge={unread} />
+            <ChatButton label="Hỏi đáp" className="text-muted hover:text-ink hover:bg-[#ebf0e7]" />
             <NavLink href="/lien-he/" label="Liên hệ admin" icon={LifeBuoy} />
           </nav>
         )}

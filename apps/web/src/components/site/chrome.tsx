@@ -183,7 +183,7 @@ export function SiteFooter() {
                 {BRAND}
               </Link>
               <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-[#c4d4c0]">
-                Tìm sân có ảnh thật, địa chỉ và giờ mở cửa; tạo hồ sơ cá nhân theo vị trí để vào kèo hoặc gọi thêm người chơi cùng khu vực.
+                Tìm sân có ảnh sân, địa chỉ và giờ mở cửa; tạo hồ sơ cá nhân theo vị trí để vào kèo hoặc gọi thêm người chơi cùng khu vực.
               </p>
               <p className="mt-4 inline-flex items-center gap-1.5 text-[14px] text-[#a7bca4]">
                 <MapPin size={15} />

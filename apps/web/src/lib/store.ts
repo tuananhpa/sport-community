@@ -14,7 +14,7 @@ export type Expense = { id: string; chatId: string; payerId: string; total: numb
 export type SafetyLog = { at: number; matchId: string; reason: string; lat?: number; lng?: number; smsSent?: boolean; text?: string };
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string; code?: string };
-type Extra = { id?: string; status?: string; slug?: string; needName?: boolean; smsSent?: boolean; alertText?: string; thread?: string };
+type Extra = { id?: string; status?: string; slug?: string; needName?: boolean; smsSent?: boolean; alertText?: string; thread?: string; recoveryCode?: string };
 
 type State = Snapshot & {
   /** The first answer from the server is in (or it could not be reached). */

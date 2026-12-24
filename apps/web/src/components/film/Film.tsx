@@ -297,7 +297,7 @@ export function Film() {
   );
 
   return (
-    <section ref={track} id="phim" aria-label="Phim giới thiệu" className="film relative bg-night text-white" style={{ height: `calc(100svh + ${CHAPTERS * 66}svh)` }}>
+    <section ref={track} id="phim" aria-label="Phim giới thiệu" className="film relative h-[300svh] bg-night text-white md:h-[620svh]">
       <div
         className={cx("sticky top-0 h-svh min-h-[560px] select-none overflow-hidden touch-pan-y", dragging && "cursor-grabbing")}
         onPointerDown={onPointerDown}

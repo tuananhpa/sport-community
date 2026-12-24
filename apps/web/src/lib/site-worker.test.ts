@@ -40,6 +40,17 @@ describe("accounts", () => {
     await expect(run({ ...game, token: a.token, sms: true })).rejects.toThrow(/Xác thực/);
     expect((await run({ ...game, token: a.token })).id).toBeTruthy();
   });
+  it("supports self-service password reset with recovery code and rotates the code", async () => {
+    const reg = await run({ op: "register", name: "Hải Đăng", phone: "0902223344", pass: "matkhau123" });
+    expect(reg.recoveryCode).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+    await expect(run({ op: "reset-password", phone: "0902223344", code: "AAAA-BBBB", pass: "matkhaumoi9" })).rejects.toThrow(/chưa đúng/);
+    const reset = await run({ op: "reset-password", phone: "0902223344", code: reg.recoveryCode as string, pass: "matkhaumoi9" });
+    expect(reset.token).toBeTruthy();
+    expect(reset.recoveryCode).not.toBe(reg.recoveryCode);
+    await expect(run({ op: "reset-password", phone: "0902223344", code: reg.recoveryCode as string, pass: "matkhaumoi2" })).rejects.toThrow(/chưa đúng/);
+    const logged = await run({ op: "login", phone: "0902223344", pass: "matkhaumoi9" });
+    expect(logged.token).toBeTruthy();
+  });
 });
 
 describe("a game from start to finish", () => {

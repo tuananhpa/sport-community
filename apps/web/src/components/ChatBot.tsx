@@ -12,8 +12,17 @@ import { cx } from "@/components/ui";
 const START = ["gia-san", "dat-san", "huy-san", "dang-san"].map((id) => RULES.find((r) => r.id === id)!);
 
 /** Opens the assistant from a bar that has its own place for it. */
-export function ChatButton({ className }: { className?: string }) {
+export function ChatButton({ className, label }: { className?: string; label?: string }) {
   const unread = useChat((s) => s.unread);
+  if (label) {
+    return (
+      <button type="button" onClick={() => useChat.getState().setOpen(true)} className={cx("flex w-full items-center gap-2.5 h-9 px-3 rounded-[10px] text-[15px] transition text-left", className)}>
+        <MessageCircleQuestion size={17} strokeWidth={1.6} />
+        <span className="flex-1 truncate">{label}</span>
+        {unread && <span className="size-2 rounded-full bg-bib" aria-label="Có câu trả lời mới" />}
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={() => useChat.getState().setOpen(true)} className={cx("relative grid size-11 place-items-center rounded-full", className)} aria-label={unread ? "Hỏi đáp, có câu trả lời mới" : "Hỏi đáp"}>
       <MessageCircleQuestion size={20} strokeWidth={1.6} />
@@ -61,10 +70,10 @@ export function ChatBot({ inApp }: { inApp?: boolean }) {
 
   return (
     <div data-ui className="font-sans text-ink">
-      {!open && (
-        <button type="button" onClick={() => setOpen(true)} className={cx("fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 h-11 sm:h-13 items-center gap-1.5 sm:gap-2 rounded-full bg-ink px-4 sm:px-5 text-[14px] sm:text-[15px] font-medium text-white shadow-[0_10px_30px_rgba(6,20,15,.35)] ring-1 ring-white/20 transition hover:bg-night-2 active:scale-[.97]", inApp ? "hidden lg:flex" : "flex")}>
-          <MessageCircleQuestion size={18} className="sm:size-5" />Hỏi đáp
-          {unread && <span className="size-2.5 rounded-full bg-bib" aria-label="Có câu trả lời mới" />}
+      {!open && !inApp && (
+        <button type="button" onClick={() => setOpen(true)} className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex h-10 sm:h-11 items-center gap-1.5 rounded-full bg-ink px-3.5 sm:px-4 text-[13px] sm:text-[14px] font-medium text-white shadow-[0_10px_28px_rgba(6,20,15,.35)] ring-1 ring-white/20 transition hover:bg-night-2 active:scale-[.97]">
+          <MessageCircleQuestion size={17} />Hỏi đáp
+          {unread && <span className="size-2 rounded-full bg-bib" aria-label="Có câu trả lời mới" />}
         </button>
       )}
       {open && (

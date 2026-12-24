@@ -3,7 +3,7 @@ import Script from "next/script";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { CalendarCheck, MapPin, UserSearch } from "lucide-react";
+import { CalendarCheck, Check, Copy, KeyRound, MapPin, UserSearch } from "lucide-react";
 import { extractSportParam } from "@/lib/flow";
 import { sendCode, verifyCode } from "@/lib/otp";
 import { carrierOf, formatPhone, looksFake, maskPhone, normalizePhone } from "@/lib/phone";
@@ -29,38 +29,87 @@ function profileHref(next: string) {
   return q ? `${PROFILE}?${q}` : PROFILE;
 }
 
-/** Phone and password: how people sign in until the site can send SMS. */
+/** Phone and password: sign in, register, or self-service password reset with recovery code. */
 function Password() {
   const router = useRouter();
   const next = useNext();
   const params = useSearchParams();
   const act = useStore((s) => s.act);
-  const [mode, setMode] = useState<"in" | "up">(params.get("moi") !== null ? "up" : "in");
+  const [mode, setMode] = useState<"in" | "up" | "reset">(params.get("moi") !== null ? "up" : "in");
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [pass, setPass] = useState("");
+  const [code, setCode] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [issued, setIssued] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const clean = normalizePhone(phone);
+
+  const finishRoute = () => {
+    const me = useStore.getState().me;
+    if (me && !Object.keys(me.skills).length && !next.startsWith("/quan-ly")) router.push(profileHref(next));
+    else router.push(next || "/keo/");
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clean || looksFake(clean)) return setErr("Số di động chưa đúng, ví dụ 0901 234 567.");
     if (mode === "up" && name.trim().length < 2) return setErr("Nhập tên mọi người gọi bạn.");
+    if (mode === "reset" && code.replace(/[^a-zA-Z0-9]/g, "").length !== 8) return setErr("Nhập đủ mã khôi phục 8 ký tự (ví dụ: ABCD-2345).");
     if (pass.length < 8) return setErr("Mật khẩu cần từ 8 ký tự.");
     setErr("");
     setBusy(true);
-    const r = await act(mode === "up" ? "register" : "login", { phone: clean, name: name.trim(), pass }, true);
+    const r =
+      mode === "reset"
+        ? await act("reset-password", { phone: clean, code, pass }, true)
+        : await act(mode === "up" ? "register" : "login", { phone: clean, name: name.trim(), pass }, true);
     setBusy(false);
     if (!r.ok) { if (r.code === "taken") setMode("in"); return setErr(r.error); }
-    const me = useStore.getState().me;
-    // Without a profile nobody can find or place you, so that comes first; the page they came from waits.
-    if (me && !Object.keys(me.skills).length && !next.startsWith("/quan-ly")) router.push(profileHref(next));
-    else router.push(next || "/keo/");
+    if (r.recoveryCode) {
+      setIssued(r.recoveryCode);
+      return;
+    }
+    finishRoute();
   };
+
+  if (issued) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-[14px] border border-accent/25 bg-accent-pale/60 p-4">
+          <p className="flex items-center gap-2 text-[15px] font-semibold text-accent">
+            <KeyRound size={17} />Lưu mã khôi phục mật khẩu
+          </p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
+            Lưu lại mã 8 ký tự này để tự đặt lại mật khẩu bất cứ lúc nào nếu quên (bạn cũng có thể tạo lại mã mới trong mục Tài khoản).
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
+            <code className="num text-[20px] font-extrabold tracking-[0.12em] text-ink">{issued}</code>
+            <button
+              type="button"
+              onClick={() => { navigator.clipboard?.writeText(issued); setCopied(true); }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-control px-3 text-[13px] font-medium hover:bg-raised"
+            >
+              {copied ? <><Check size={14} className="text-accent" />Đã copy</> : <><Copy size={14} />Copy mã</>}
+            </button>
+          </div>
+        </div>
+        <button type="button" onClick={finishRoute} className={cx(btn.primary, "h-12 w-full")}>Tiếp tục vào ứng dụng</button>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="[&>div]:grid [&>div]:w-full [&>div]:grid-cols-2"><Segmented label="Bạn đã có tài khoản chưa" value={mode} onChange={(m) => { setMode(m); setErr(""); }} options={[{ value: "in", label: "Đăng nhập" }, { value: "up", label: "Tạo tài khoản" }]} /></div>
+      {mode !== "reset" ? (
+        <div className="[&>div]:grid [&>div]:w-full [&>div]:grid-cols-2"><Segmented label="Bạn đã có tài khoản chưa" value={mode} onChange={(m) => { setMode(m); setErr(""); }} options={[{ value: "in", label: "Đăng nhập" }, { value: "up", label: "Tạo tài khoản" }]} /></div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <p className="font-semibold text-[16px]">Đặt lại mật khẩu</p>
+          <button type="button" onClick={() => { setMode("in"); setErr(""); }} className="text-[14px] font-medium text-accent hover:underline">Quay lại đăng nhập</button>
+        </div>
+      )}
       <div>
         <label htmlFor="phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại</label>
         <input id="phone" inputMode="tel" autoComplete="username" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-12 text-[18px]")} />
@@ -72,17 +121,35 @@ function Password() {
           <input id="name" autoComplete="nickname" placeholder="Ví dụ: Minh Anh" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
         </div>
       )}
+      {mode === "reset" && (
+        <div>
+          <label htmlFor="code" className="mb-1.5 block text-[15px] font-medium">Mã khôi phục 8 ký tự</label>
+          <input id="code" placeholder="XXXX-XXXX" maxLength={12} value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(""); }} className={cx(field, "num h-12 uppercase tracking-wider")} />
+        </div>
+      )}
       <div>
         <div className="mb-1.5 flex items-baseline justify-between gap-3">
-          <label htmlFor="pass" className="text-[15px] font-medium">Mật khẩu</label>
+          <label htmlFor="pass" className="text-[15px] font-medium">{mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}</label>
           <button type="button" onClick={() => setShow(!show)} className="text-[14px] text-muted hover:text-ink" aria-pressed={show}>{show ? "Ẩn" : "Hiện"}</button>
         </div>
-        <input id="pass" type={show ? "text" : "password"} autoComplete={mode === "up" ? "new-password" : "current-password"} value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
-        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Từ 8 ký tự.</p>}
+        <input id="pass" type={show ? "text" : "password"} autoComplete={mode === "in" ? "current-password" : "new-password"} value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
+        {mode !== "in" && <p className="mt-1 text-[14px] text-muted">Từ 8 ký tự.</p>}
       </div>
       {err && <p role="alert" className="text-[15px] text-bad-ink">{err}</p>}
-      <button className={cx(btn.primary, "h-12 w-full")} disabled={busy}>{busy ? "Đang xử lý…" : mode === "up" ? "Tạo tài khoản" : "Đăng nhập"}</button>
-      <p className="text-center text-[14px] text-muted">{mode === "in" ? <>Quên mật khẩu? <Link href="/lien-he/" className="font-medium text-accent hover:underline">Nhắn admin</Link></> : <>Tạo tài khoản là bạn đồng ý với <Link href="/terms/" className="font-medium text-accent hover:underline">điều khoản</Link> và <Link href="/privacy/" className="font-medium text-accent hover:underline">quyền riêng tư</Link>.</>}</p>
+      <button className={cx(btn.primary, "h-12 w-full")} disabled={busy}>
+        {busy ? "Đang xử lý…" : mode === "up" ? "Tạo tài khoản" : mode === "reset" ? "Đặt lại mật khẩu" : "Đăng nhập"}
+      </button>
+      <p className="text-center text-[14px] text-muted">
+        {mode === "in" ? (
+          <button type="button" onClick={() => { setMode("reset"); setErr(""); }} className="font-medium text-accent hover:underline">
+            Quên mật khẩu? Tự đặt lại ngay
+          </button>
+        ) : mode === "reset" ? (
+          <>Chưa lưu mã khôi phục? <Link href="/lien-he/" className="font-medium text-accent hover:underline">Liên hệ admin hỗ trợ</Link></>
+        ) : (
+          <>Tạo tài khoản là bạn đồng ý với <Link href="/terms/" className="font-medium text-accent hover:underline">điều khoản</Link> và <Link href="/privacy/" className="font-medium text-accent hover:underline">quyền riêng tư</Link>.</>
+        )}
+      </p>
     </form>
   );
 }

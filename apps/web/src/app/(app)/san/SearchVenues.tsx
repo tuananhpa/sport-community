@@ -6,6 +6,7 @@ import { VenueCard } from "@/components/VenueCard";
 import { useMemo, useState } from "react";
 import { LocateFixed, MapPin } from "lucide-react";
 import { DEFAULT_LOCATION, DISTRICTS, SPORTS, distanceKm, minPrice, type SportId } from "@/lib/data";
+import { hasPrice } from "@/lib/venue";
 import { published, useStore } from "@/lib/store";
 import { Empty, ScreenSkeleton, Segmented, cx, useHydrated } from "@/components/ui";
 
@@ -28,13 +29,16 @@ export default function SearchVenues() {
   const [userGps, setUserGps] = useState<{ lat: number; lng: number } | null>(null);
   const [locState, setLocState] = useState<"idle" | "asking" | "denied">("idle");
 
+  const allPublished = useMemo(() => published(custom), [custom]);
+  const anyPriced = useMemo(() => allPublished.some(hasPrice), [allPublished]);
+
   const rows = useMemo(() => {
-    return published(custom)
+    return allPublished
       .filter((v) => sport === "all" || v.sport === sport)
       .map((v) => ({ v, km: distanceKm(loc, v) }))
       .filter((r) => r.km <= radius)
-      .sort((a, b) => (sort === "cheap" ? (minPrice(a.v) ?? 1e12) - (minPrice(b.v) ?? 1e12) : 0) || a.km - b.km);
-  }, [custom, sport, loc, radius, sort]);
+      .sort((a, b) => (sort === "cheap" && anyPriced ? (minPrice(a.v) ?? 1e12) - (minPrice(b.v) ?? 1e12) : 0) || a.km - b.km);
+  }, [allPublished, sport, loc, radius, sort, anyPriced]);
 
   const locate = () => {
     if (!navigator.geolocation) return setLocState("denied");
@@ -117,20 +121,22 @@ export default function SearchVenues() {
         })}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <div className={cx("mt-3 gap-2 sm:flex sm:flex-wrap sm:items-center", anyPriced ? "grid grid-cols-2" : "flex flex-wrap items-center")}>
         <label className="flex items-center justify-between gap-2 h-11 px-3 rounded-[12px] bg-surface border border-line text-[14px] sm:text-[15px]">
-          <span className="text-muted">Bán kính</span>
+          <span className="text-muted shrink-0">Bán kính</span>
           <select value={radius} onChange={(e) => setRadius(+e.target.value)} className="bg-transparent font-medium outline-none">
             {RADII.map((r) => <option key={r} value={r}>{r} km</option>)}
           </select>
         </label>
-        <label className="flex items-center justify-between gap-2 h-11 px-3 rounded-[12px] bg-surface border border-line text-[14px] sm:text-[15px]">
-          <span className="text-muted">Sắp xếp</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="bg-transparent font-medium outline-none">
-            <option value="near">Gần nhất</option>
-            <option value="cheap">Rẻ nhất</option>
-          </select>
-        </label>
+        {anyPriced && (
+          <label className="flex items-center justify-between gap-2 h-11 px-3 rounded-[12px] bg-surface border border-line text-[14px] sm:text-[15px]">
+            <span className="text-muted shrink-0">Sắp xếp</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="bg-transparent font-medium outline-none">
+              <option value="near">Gần nhất</option>
+              <option value="cheap">Rẻ nhất</option>
+            </select>
+          </label>
+        )}
       </div>
 
       <p className="mt-5 mb-3 text-muted text-[15px]">

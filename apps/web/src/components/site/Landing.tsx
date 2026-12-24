@@ -23,29 +23,29 @@ export function Doors() {
   const hasProfile = !!mine && Object.keys(mine.skills).length > 0;
 
   const steps = [
-    { num: "01", title: "Đăng nhập", note: "Bằng số điện thoại, mất chưa tới 1 phút", done: !!mine },
-    { num: "02", title: "Hồ sơ cá nhân", note: "Chọn môn, trình độ, vị trí và điểm mạnh", done: hasProfile },
-    { num: "03", title: "Tìm sân hoặc kèo", note: "Xem sân gần bạn hoặc vào kèo hợp vị trí", done: false },
+    { num: "01", title: "Xem sân & kèo tự do", note: "Tìm sân gần bạn hoặc xem kèo đang mở ngay, không cần đăng nhập", done: true },
+    { num: "02", title: "Đăng nhập khi tham gia", note: "Chỉ hỏi số điện thoại lúc vào kèo, mở kèo hoặc đặt sân", done: !!mine },
+    { num: "03", title: "Tạo hồ sơ cá nhân", note: "Chọn môn, trình độ và vị trí để chủ kèo dễ mời đúng người", done: hasProfile },
   ];
 
   const primary = [
     {
-      href: startFlowHref("/keo/", mine),
+      href: "/keo/",
       eyebrow: "Thiếu người hoặc muốn chơi ké",
       title: "Tìm kèo",
-      desc: "Vào kèo đang thiếu đúng vị trí của bạn, hoặc mở kèo mới để rủ thêm người.",
-      cta: mine ? (hasProfile ? "Xem kèo đang tuyển" : "Làm hồ sơ rồi tìm kèo") : "Đăng nhập để tìm kèo",
+      desc: "Xem kèo đang thiếu đúng vị trí của bạn, hoặc mở kèo mới để rủ thêm người.",
+      cta: "Xem kèo đang tuyển",
       Icon: Users,
       card: "bg-bib text-[#2a0d00]",
       badge: "bg-[#2a0d00]/10 text-[#2a0d00]",
       action: "bg-[#2a0d00] text-bib group-hover:bg-[#3f1604]",
     },
     {
-      href: startFlowHref("/san/", mine),
+      href: "/san/",
       eyebrow: "Sân thể thao quanh bạn",
       title: "Tìm sân",
-      desc: "Ảnh thật, địa chỉ, giờ mở cửa, bảng giá hoặc liên hệ trực tiếp với chủ sân.",
-      cta: mine ? (hasProfile ? "Xem danh sách sân" : "Làm hồ sơ rồi tìm sân") : "Đăng nhập để tìm sân",
+      desc: "Ảnh sân, địa chỉ, giờ mở cửa, bảng giá hoặc số điện thoại liên hệ trực tiếp.",
+      cta: "Xem danh sách sân",
       Icon: MapPin,
       card: "bg-night text-chalk",
       badge: "bg-white/10 text-chalk",
@@ -59,7 +59,7 @@ export function Doors() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 id="bd-h" className={H2}>Tìm sân hay tìm kèo?</h2>
           <p className="max-w-[42ch] text-[16px] text-moss md:text-[18px]">
-            Chọn mục bạn cần — trang sẽ dẫn thẳng qua đăng nhập, tạo hồ sơ cá nhân rồi vào sân hoặc kèo ngay.
+            Xem tự do toàn bộ sân và kèo đang mở — chỉ cần đăng nhập khi bạn muốn vào kèo, mở kèo hoặc đặt sân.
           </p>
         </div>
 
@@ -209,11 +209,11 @@ export function SkillDemo() {
             <div className="mt-3"><StrengthPicker sport={sport} pos={pos} value={good} onChange={setGood} /></div>
           </div>
           <div className="flex flex-col rounded-[20px] bg-night p-5 text-white">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <p className="font-display text-[20px] font-extrabold" aria-live="polite">
-                Danh sách {positionOf(sport, pos)!.name.toLowerCase()}
+                Ví dụ danh sách {positionOf(sport, pos)!.name.toLowerCase()}
               </p>
-              <span className="shrink-0 text-[13px] text-white/65">{list.length} người</span>
+              <span className="shrink-0 rounded-full bg-white/12 px-2.5 py-0.5 text-[12px] font-medium text-white/85">Ví dụ</span>
             </div>
             <ul className="mt-3 flex-1 space-y-1.5">
               {list.map((r) => (
@@ -247,11 +247,13 @@ export function SkillDemo() {
 
 /* ── The courts themselves: photo, address, hours, and how to ask for the price ── */
 export function VenueLoop() {
-  const hydrated = useHydrated();
-  const me = useStore((s) => s.me);
-  const mine = hydrated ? me : null;
   const venues = published(useStore((s) => s.venues));
   if (!venues.length) return null;
+  // Pick 4 diverse real venues across popular sports (football, pickleball, badminton, tennis)
+  const featured = (["bong-da", "pickleball", "cau-long", "tennis"] as SportId[])
+    .map((sp) => venues.find((v) => v.sport === sp && v.phone && v.photos.length >= 2) ?? venues.find((v) => v.sport === sp))
+    .filter((v): v is NonNullable<typeof v> => !!v);
+  const show = featured.length === 4 ? featured : venues.slice(0, 4);
   return (
     <section id="san" aria-labelledby="san-h" className="overflow-hidden bg-night py-14 text-chalk md:py-20">
       <div className={WRAP}>
@@ -259,21 +261,21 @@ export function VenueLoop() {
           <div>
             <h2 id="san-h" className={cx(H2, "max-w-[16ch]")}>Xem sân trước khi đi</h2>
             <p className="mt-3 max-w-[52ch] text-[16px] text-chalk/85 md:text-[18px]">
-              Ảnh, địa chỉ, giờ mở cửa và tiện ích của từng sân. Sân có giá thì xem luôn ảnh bảng giá, chưa có thì hỏi thẳng chủ sân.
+              Ảnh sân, địa chỉ, giờ mở cửa và số liên hệ của từng sân. Sân có giá thì xem luôn bảng giá, chưa có thì gọi thẳng chủ sân.
             </p>
           </div>
-          <Link href={startFlowHref("/san/?xem=ban-do", mine)} className={`${siteBtn} max-sm:w-full bg-chalk text-night hover:bg-white`}>
+          <Link href="/san/?xem=ban-do" className={`${siteBtn} max-sm:w-full bg-chalk text-night hover:bg-white`}>
             Xem trên bản đồ
           </Link>
         </div>
         <ul data-ui className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-          {venues.slice(0, 4).map((v) => (
+          {show.map((v) => (
             <li key={v.slug} className="flex w-[84vw] max-w-[330px] shrink-0 snap-start sm:w-auto sm:max-w-none">
               <VenueCard v={v} className="w-full" />
             </li>
           ))}
         </ul>
-        <Link href={startFlowHref("/san/", mine)} className={`${siteBtn} mt-6 max-sm:w-full gap-2 bg-bib text-[#2a0d00] hover:bg-[#ff8450] sm:mt-7`}>
+        <Link href="/san/" className={`${siteBtn} mt-6 max-sm:w-full gap-2 bg-bib text-[#2a0d00] hover:bg-[#ff8450] sm:mt-7`}>
           Xem tất cả {venues.length} sân
           <ArrowRight size={18} />
         </Link>
