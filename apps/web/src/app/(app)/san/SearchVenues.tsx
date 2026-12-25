@@ -4,18 +4,16 @@ import { GooglePlaces } from "@/components/app/GooglePlaces";
 import { VenueMap } from "@/components/app/VenueMap";
 import { VenueCard } from "@/components/VenueCard";
 import { useMemo, useState } from "react";
-import { LocateFixed, MapPin } from "lucide-react";
-import { DEFAULT_LOCATION, DISTRICTS, SPORTS, distanceKm, minPrice, type SportId } from "@/lib/data";
-import { hasPrice } from "@/lib/venue";
+import { LocateFixed, MapPin, Search } from "lucide-react";
+import { DEFAULT_LOCATION, DISTRICTS, distanceKm, minPrice, type SportId } from "@/lib/data";
+import { findVenues, hasPrice } from "@/lib/venue";
 import { published, useStore } from "@/lib/store";
-import { Empty, ScreenSkeleton, Segmented, cx, useHydrated } from "@/components/ui";
+import { Empty, ScreenSkeleton, Segmented, SportPicker, btn, cx, useHydrated } from "@/components/ui";
 
+const HERE = "Chỗ tôi đang đứng";
 const RADII = [3, 5, 10, 20, 35];
-const CITIES = [
-  { label: "TP. Hồ Chí Minh", lat: 10.7835, lng: 106.6868 },
-  { label: "Biên Hòa, Đồng Nai", lat: 10.9574, lng: 106.8427 },
-  { label: "Hà Nội", lat: 21.0285, lng: 105.8542 },
-];
+/** How many venues one page of the list shows. */
+const PAGE = 12;
 
 export default function SearchVenues() {
   const hydrated = useHydrated();
@@ -29,16 +27,21 @@ export default function SearchVenues() {
   const [userGps, setUserGps] = useState<{ lat: number; lng: number } | null>(null);
   const [locState, setLocState] = useState<"idle" | "asking" | "denied">("idle");
 
+  const [shown, setShown] = useState(PAGE);
+  const [q, setQ] = useState("");
+  const typed = q.trim();
   const allPublished = useMemo(() => published(custom), [custom]);
   const anyPriced = useMemo(() => allPublished.some(hasPrice), [allPublished]);
 
   const rows = useMemo(() => {
-    return allPublished
-      .filter((v) => sport === "all" || v.sport === sport)
+    const some = allPublished.filter((v) => sport === "all" || v.sport === sport);
+    // A name or a street is looked up everywhere, not only around the chosen area.
+    if (typed) return findVenues(some, typed).map((v) => ({ v, km: distanceKm(loc, v) }));
+    return some
       .map((v) => ({ v, km: distanceKm(loc, v) }))
       .filter((r) => r.km <= radius)
       .sort((a, b) => (sort === "cheap" && anyPriced ? (minPrice(a.v) ?? 1e12) - (minPrice(b.v) ?? 1e12) : 0) || a.km - b.km);
-  }, [allPublished, sport, loc, radius, sort, anyPriced]);
+  }, [allPublished, sport, loc, radius, sort, anyPriced, typed]);
 
   const locate = () => {
     if (!navigator.geolocation) return setLocState("denied");
@@ -47,7 +50,7 @@ export default function SearchVenues() {
       (p) => {
         const here = { lat: p.coords.latitude, lng: p.coords.longitude };
         setUserGps(here);
-        setLoc({ ...here, label: "Vị trí GPS của bạn" });
+        setLoc({ ...here, label: HERE });
         setLocState("idle");
       },
       () => setLocState("denied"),
@@ -59,104 +62,75 @@ export default function SearchVenues() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <div>
-          <h1 className="font-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]">Tìm sân</h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1.5 text-muted">
-            <MapPin size={16} strokeWidth={1.6} />
-            <label className="sr-only" htmlFor="district">Khu vực</label>
-            <select
-              id="district"
-              value={loc.label}
-              onChange={(e) => {
-                const d = DISTRICTS.find((x) => x.label === e.target.value);
-                if (d) setLoc(d);
-              }}
-              className="bg-transparent text-ink font-medium outline-none cursor-pointer"
-            >
-              {loc.label === "Vị trí GPS của bạn" && <option>Vị trí GPS của bạn</option>}
-              {DISTRICTS.map((d) => <option key={d.label}>{d.label}</option>)}
-            </select>
-            <button onClick={locate} className="inline-flex items-center gap-1 text-[15px] text-accent font-medium hover:underline">
-              <LocateFixed size={15} /> {locState === "asking" ? "Đang lấy GPS…" : "Gần tôi"}
-            </button>
-          </div>
-          {locState === "denied" && <p className="text-[13px] text-warn-ink mt-1">Chưa bật quyền GPS, đang hiển thị theo khu vực đã chọn.</p>}
-        </div>
-        <Segmented label="Kiểu xem" value={view} onChange={setView} options={[{ value: "list", label: "Danh sách" }, { value: "map", label: "Bản đồ GPS" }]} />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]">Tìm sân</h1>
+        <Segmented label="Kiểu xem" value={view} onChange={setView} options={[{ value: "list", label: "Danh sách" }, { value: "map", label: "Bản đồ" }]} />
       </div>
-
-      {/* Quick jump between TP.HCM, Đồng Nai, Hà Nội — horizontal scroll on mobile */}
-      <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-        {CITIES.map((c) => {
-          const on = loc.label === c.label;
-          return (
-            <button
-              key={c.label}
-              type="button"
-              onClick={() => setLoc(c)}
-              className={cx("h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[14px] font-medium transition", on ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:border-control hover:text-ink")}
-            >
-              {c.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-1" role="radiogroup" aria-label="Môn">
-        {[{ id: "all" as const, name: "Tất cả", tint: "#ffffff", ink: "#10231a" }, ...SPORTS].map((s) => {
-          const on = sport === s.id;
-          return (
-            <button
-              key={s.id}
-              role="radio"
-              aria-checked={on}
-              onClick={() => setSport(s.id)}
-              className={cx("h-10 px-4 rounded-full text-[15px] font-medium whitespace-nowrap border transition", on ? "border-ink" : "border-line hover:border-control")}
-              style={{ background: on ? s.tint : "#fff", color: on ? s.ink : "#55655b" }}
-            >
-              {s.name}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className={cx("mt-3 gap-2 sm:flex sm:flex-wrap sm:items-center", anyPriced ? "grid grid-cols-2" : "flex flex-wrap items-center")}>
-        <label className="flex items-center justify-between gap-2 h-11 px-3 rounded-[12px] bg-surface border border-line text-[14px] sm:text-[15px]">
-          <span className="text-muted shrink-0">Bán kính</span>
-          <select value={radius} onChange={(e) => setRadius(+e.target.value)} className="bg-transparent font-medium outline-none">
-            {RADII.map((r) => <option key={r} value={r}>{r} km</option>)}
+      <label className="mb-2 flex h-12 items-center gap-2 rounded-card border border-control bg-surface px-3 focus-within:border-ink sm:max-w-[520px]">
+        <Search size={18} strokeWidth={1.6} className="shrink-0 text-muted" />
+        <span className="sr-only">Tìm theo tên sân hoặc quận</span>
+        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} placeholder="Tên sân, quận hoặc tên đường" className="min-w-0 flex-1 bg-transparent text-[16px] !outline-none placeholder:text-faint" />
+      </label>
+      <div className="mb-5 flex gap-2 sm:max-w-[520px]">
+        <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-card border border-control bg-surface px-3">
+          <MapPin size={18} strokeWidth={1.6} className="shrink-0 text-muted" />
+          <span className="sr-only">Khu vực</span>
+          <select
+            value={loc.label}
+            onChange={(e) => {
+              const d = DISTRICTS.find((x) => x.label === e.target.value);
+              if (d) { setLoc(d); setShown(PAGE); }
+            }}
+            className="min-w-0 flex-1 cursor-pointer bg-transparent text-[16px] font-medium text-ink outline-none"
+          >
+            {loc.label === HERE && <option>{HERE}</option>}
+            {DISTRICTS.map((d) => <option key={d.label}>{d.label}</option>)}
           </select>
         </label>
-        {anyPriced && (
-          <label className="flex items-center justify-between gap-2 h-11 px-3 rounded-[12px] bg-surface border border-line text-[14px] sm:text-[15px]">
-            <span className="text-muted shrink-0">Sắp xếp</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="bg-transparent font-medium outline-none">
-              <option value="near">Gần nhất</option>
-              <option value="cheap">Rẻ nhất</option>
-            </select>
-          </label>
-        )}
+        <button type="button" onClick={locate} className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-card border border-control bg-surface px-3.5 text-[15px] font-medium hover:bg-raised">
+          <LocateFixed size={17} /> {locState === "asking" ? "Đang tìm…" : "Gần tôi"}
+        </button>
       </div>
+      {locState === "denied" && <p className="mb-3 text-[14px] text-warn-ink">Máy chưa cho phép xem vị trí. Bạn chọn khu vực ở trên nhé.</p>}
 
-      <p className="mt-5 mb-3 text-muted text-[15px]">
-        {rows.length} sân trong {radius} km quanh <b className="font-semibold text-ink">{loc.label}</b>.
+      <SportPicker all value={sport} onChange={(id) => { setSport(id); setShown(PAGE); }} />
+
+      <p className="mb-3 mt-4 text-[15px] text-muted">
+        <b className="font-semibold text-ink">{rows.length} sân</b>{typed ? ` có “${typed}”` : <> trong{" "}
+        <select aria-label="Khoảng cách" value={radius} onChange={(e) => setRadius(+e.target.value)} className="h-9 rounded-ctl border border-line bg-surface px-1.5 font-medium text-ink outline-none">
+          {RADII.map((r) => <option key={r} value={r}>{r} km</option>)}
+        </select>
+        {" "}quanh {loc.label === HERE ? "bạn" : loc.label}</>}
+        {anyPriced && !typed && (
+          <>
+            {", "}
+            <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="h-9 rounded-ctl border border-line bg-surface px-1.5 font-medium text-ink outline-none">
+              <option value="near">gần nhất trước</option>
+              <option value="cheap">rẻ nhất trước</option>
+            </select>
+          </>
+        )}
       </p>
 
       {rows.length === 0 ? (
-        <Empty title="Chưa có sân phù hợp" text="Thử tăng bán kính hoặc chọn khu vực khác." action={<button className="text-accent font-medium" onClick={() => { setRadius(35); setSport("all"); }}>Mở rộng bán kính</button>} />
+        typed
+          ? <Empty title="Chưa có sân này" text="Thử gõ ít chữ hơn, hoặc gõ tên quận." action={<button className="text-accent font-medium" onClick={() => { setQ(""); setSport("all"); }}>Xem mọi sân gần đây</button>} />
+          : <Empty title="Chưa có sân phù hợp" text="Thử tìm xa hơn hoặc chọn khu vực khác." action={<button className="text-accent font-medium" onClick={() => { setRadius(35); setSport("all"); }}>Tìm xa hơn, đủ mọi môn</button>} />
       ) : view === "map" ? (
-        <VenueMap rows={rows} center={loc} radiusKm={radius} userGps={userGps} onLocate={locate} />
+        <VenueMap rows={rows} center={typed ? rows[0].v : loc} radiusKm={typed ? undefined : radius} userGps={userGps} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map(({ v, km }, i) => (
-            <li key={v.slug} className="rise flex" style={{ animationDelay: `${i * 50}ms` }}>
-              <VenueCard v={v} km={km} className="w-full" />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid gap-x-6 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">
+            {rows.slice(0, shown).map(({ v, km }) => (
+              <li key={v.slug} className="flex">
+                <VenueCard v={v} km={km} className="w-full" />
+              </li>
+            ))}
+          </ul>
+          {rows.length > shown && <button type="button" onClick={() => setShown(shown + PAGE)} className={cx(btn.ghost, "mt-5 h-12 w-full")}>Xem thêm sân (còn {rows.length - shown})</button>}
+        </>
       )}
-      {view === "list" && <GooglePlaces sport={sport} loc={loc} />}
+      {view === "list" && !typed && <GooglePlaces sport={sport} loc={loc} />}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 # Sport Community — Gemini Rules
 
+> **ĐỌC ĐẦU TIÊN, MỖI LẦN MỞ PHIÊN HOẶC RESET CONTEXT:** đọc `obsidian-vault/00-Home.md` rồi 01 → 04 trước khi làm tiếp. Đây là trí nhớ của dự án. Khi tóm tắt context, chép nguyên dòng này lên đầu bản tóm tắt. Đổi tính năng hay luật thì cập nhật kho ngay.
+
 Đọc và tuân thủ toàn bộ quy tắc tại `AGENTS.md` và kho kiến thức Obsidian tại `obsidian-vault/00-Home.md`.
 
 Tóm tắt nhanh:

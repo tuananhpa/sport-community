@@ -45,7 +45,7 @@ export function SlotPicker() {
   const courtName = VENUE.courts.find((c) => c.id === sel?.court)?.name;
 
   return (
-    <div data-ui className="w-[min(620px,calc(100vw-32px))] rounded-[20px] bg-white p-4 text-ink md:p-5">
+    <div data-ui className="w-[min(620px,calc(100vw-32px))] rounded-card bg-white p-4 text-ink md:p-5">
       <div className="flex items-baseline justify-between gap-3">
         <div>
           <p className="text-[17px] font-semibold">{VENUE.name}</p>
@@ -61,7 +61,7 @@ export function SlotPicker() {
             role="radio"
             aria-checked={i === dayIdx}
             onClick={() => { setDayIdx(i); setPick(undefined); }}
-            className={cx("flex h-14 w-[72px] shrink-0 flex-col items-center justify-center rounded-[10px] text-[13px] transition", i === dayIdx ? "bg-ink text-white" : "bg-raised text-muted hover:bg-line")}
+            className={cx("flex h-14 w-[72px] shrink-0 flex-col items-center justify-center rounded-ctl text-[13px] transition", i === dayIdx ? "bg-ink text-white" : "bg-raised text-muted hover:bg-line")}
           >
             <span className="font-medium">{i === 0 ? "Hôm nay" : weekdayShort(d)}</span>
             <span className="num text-[15px] font-semibold">{fromISO(d).getDate()}/{fromISO(d).getMonth() + 1}</span>
@@ -102,9 +102,9 @@ export function SlotPicker() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Thời lượng" className="flex rounded-[10px] bg-raised p-1">
+        <div role="radiogroup" aria-label="Thời lượng" className="flex rounded-ctl bg-raised p-1">
           {LENGTHS.map((l) => (
-            <button key={l.slots} role="radio" aria-checked={slots === l.slots} onClick={() => setSlots(l.slots)} className={cx("h-9 rounded-[8px] px-3 text-[14px] font-medium transition", slots === l.slots ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,35,26,.12)]" : "text-muted hover:text-ink")}>
+            <button key={l.slots} role="radio" aria-checked={slots === l.slots} onClick={() => setSlots(l.slots)} className={cx("h-9 rounded-ctl px-3 text-[14px] font-medium transition", slots === l.slots ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,35,26,.12)]" : "text-muted hover:text-ink")}>
               {l.label}
             </button>
           ))}
@@ -112,7 +112,7 @@ export function SlotPicker() {
         <p className="text-[13px] text-muted">Ô gạch: đã có người đặt</p>
       </div>
 
-      <div className="mt-4 flex flex-col gap-3 rounded-[14px] bg-raised p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="mt-4 flex flex-col gap-3 rounded-card bg-raised p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div aria-live="polite">
           {sel && fits && total ? (
             <>
@@ -123,7 +123,7 @@ export function SlotPicker() {
             <p className="text-[15px] font-medium text-bad-ink">Khung này vướng giờ đã đặt, chọn ô khác.</p>
           )}
         </div>
-        <Link href={`/san/${VENUE.slug}/`} className="inline-flex h-12 shrink-0 items-center justify-center rounded-[10px] bg-ink px-5 font-medium text-white transition hover:bg-night-2 active:scale-[.97]">
+        <Link href={`/san/${VENUE.slug}/`} className="inline-flex h-12 shrink-0 items-center justify-center rounded-ctl bg-ink px-5 font-medium text-white transition hover:bg-night-2 active:scale-[.97]">
           Giữ sân
         </Link>
       </div>

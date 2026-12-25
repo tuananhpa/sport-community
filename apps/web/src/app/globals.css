@@ -1,13 +1,13 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-/* Palette taken from the subject: night turf and the chalk-pale ground of a lit pitch. */
+/* White paper, turf, the orange bib and chalk lines. Corners are nearly square, like a court. */
 @theme {
   --font-sans: var(--font-body-face), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-face), var(--font-body-face), system-ui, sans-serif;
 
-  --color-chalk: #e5eedc;
-  --color-chalk-2: #d6e4c9;
+  --color-chalk: #f4f6f1;
+  --color-chalk-2: #e4e9de;
   --color-night: #0f2f23;
   --color-night-2: #1d4d39;
   --color-moss: #3c5d4b;
@@ -17,11 +17,11 @@
   --color-bib-ink: #9a3206;
 
   /* app screens */
-  --color-ground: #f3f6f0;
+  --color-ground: #ffffff;
   --color-surface: #ffffff;
-  --color-raised: #f7f9f5;
-  --color-line: #e2e8dd;
-  --color-control: #c9d3c3;
+  --color-raised: #f4f6f2;
+  --color-line: #dde2d8;
+  --color-control: #b4beae;
   --color-ink: #10231a;
   --color-muted: #55655b;
   --color-faint: #66766c;
@@ -32,9 +32,9 @@
   --color-bad-bg: #ffecea;
   --color-bad-ink: #8a1f1d;
 
-  --radius-card: 20px;
-  --radius-inner: 10px;
-  --radius-ctl: 8px;
+  --radius-card: 6px;
+  --radius-inner: 4px;
+  --radius-ctl: 6px;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -79,3 +79,7 @@ body { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
 @keyframes need { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 .rise { animation: rise .45s var(--ease-out-quint) both; }
+
+/* Street map under the pins; the rest of the library's own stylesheet is not needed. */
+.leaflet-gl-layer .maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.leaflet-container { font-family: inherit; }

@@ -26,7 +26,39 @@ npx wrangler deploy
 - **Cloud Name:** `tnywhbyp` (lưu tại `apps/web/.env.local` [gitignored] và Cloudflare Worker secrets `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`).
 - Toàn bộ 200 sân thể thao thật phục vụ ảnh trực tiếp từ Cloudinary CDN (`f_auto,q_auto`, thumbnail `w_640,c_fill`); upload mới qua `/api/img` tự động đẩy lên Cloudinary.
 
+## Kiểm tra toàn bộ tính năng trên máy
+```powershell
+cd d:\Sport_appstore\apps\web
+npx wrangler dev --local --port 8788 --persist-to $env:TEMP\sport-test
+# cửa sổ khác
+node d:\Sport_appstore\tools\e2e-local.mjs http://localhost:8788
+```
+Mỗi lần chạy dùng thư mục dữ liệu mới, vì đăng ký giới hạn 20 lần một giờ. Không chạy trên trang thật.
+
 ## Lịch sử triển khai gần nhất
+- **Chưa đưa lên mạng (`venue_add_2`)**: thêm 231 sân đã xem ảnh từng sân, tổng **426 sân, 1.199 ảnh** (đã bỏ 92 ảnh lạc đề của các sân cũ).
+  - Antigravity kiểm tra toàn bộ (`docs/antigravity-report.md`). Đã sửa: ô tìm sân, tọa độ Hà Nội khi đăng sân, giờ chưa có giá, đọc từng thông báo, SĐT chủ kèo trong Lịch của tôi, ảnh sai môn, bảng giá trong admin, vài chỗ tràn chữ. Câu về dịch vụ AI chuyển từ khung Hỏi đáp sang trang Quyền riêng tư.
+  - Chưa làm: chủ sân tự sửa giá sau khi đăng. Nhãn môn trên trang chủ 3D tự ẩn khi đè lên tiêu đề là cố ý. Bản đồ trên điện thoại đã thử lại, hiện ngay.
+  - Sửa giờ 59 sân mở cả ngày đang ghi nhầm 06:00–22:00; 22 sân không có giờ thì không ghi giờ. Bỏ "2 sân" và tiện ích điền sẵn. Gỡ sân tennis 7 Tôn Thất Thuyết vì đã đóng cửa vĩnh viễn.
+  - Máy chủ làm một lần, không đụng sân đã có chủ hoặc đã có giá, không trả lại sân admin đã xóa.
+  - Sửa 3 lỗi: vẫn vào được kèo đã chơi xong; người lạ biết mã là đọc được chat hỗ trợ của người khác; admin xóa trình độ làm mất mã khôi phục.
+  - Lịch tuần trên điện thoại mở ngay ngày hôm nay (trước đây mở từ thứ Hai).
+  - Ảnh là ảnh khách chụp trên Google Maps. Khi chủ sân nhận trang thì thay bằng ảnh của họ.
+- **Chưa đưa lên mạng (`venue_fix_1`)**: gỡ sân sai, còn 196 sân trước khi thêm đợt 2.
+  - Gỡ 4 cửa hàng bán vợt không có sân, chuyển CLB bóng bàn 156 Lạc Trung từ tennis sang bóng bàn, sửa tỉnh của 2 sân và làm sạch địa chỉ.
+  - Khi chạy lần đầu, máy chủ sửa từng dòng trong SQLite, giữ nguyên giá, ảnh admin đã nhập và sân đã có chủ.
+  - Trang chủ giới thiệu 4 sân chọn sẵn trong `HOME_PICKS` (`src/lib/data.ts`).
+  - Mã sân con bị trùng giữa nhiều sân, nên tra giờ trống phải kèm `venueSlug`.
+  - Đăng ký xong hiện mã khôi phục rồi mới chuyển trang (trước đây mã được cấp nhưng không hiện).
+  - SĐT chủ kèo chỉ gửi cho người đã vào kèo.
+  - Tạm ẩn phần báo cho người thân.
+  - Rút gọn trang chủ, trang tìm sân, trang một sân, trang tìm kèo; đổi tên cho dễ hiểu và thống nhất (xem `AGENTS.md`).
+  - Mở kèo có ô gõ tìm sân; khu vực của tài khoản mới để trống.
+  - Đổi hình thức: nền trắng, góc gần vuông, chọn môn bằng hình sân, thẻ sân và thẻ kèo bỏ khung, bỏ hiệu ứng trồi khi cuộn, chân trang gọn (quy tắc ở `AGENTS.md` mục 4).
+  - Trang chủ có hàng bảy sân vẽ đúng tỉ lệ (`CourtsToScale` trong `src/components/site/Landing.tsx`), bấm vào là lọc sân theo môn.
+  - Khu chủ sân: bỏ nền tím, trang Tổng quan và Lịch sân không còn tràn ngang trên điện thoại khi tên sân dài. Trang admin đổi "Chưa phải sân thật" thành "Chưa xác nhận".
+  - Trang kèo: nút chính là Vào nhóm chat; "Hủy kèo" tách thành "Hủy cả kèo" (chủ kèo) và "Hủy tham gia" (thành viên).
+  - Nền bản đồ đổi từ `tile.openstreetmap.org` (mạng VNPT không mở được) sang OpenFreeMap, tên địa danh tiếng Việt (`src/components/app/mapBase.ts`). Thêm `maplibre-gl` bản 5 và `@maplibre/maplibre-gl-leaflet`; chưa lên bản 6 vì cần thêm tệp worker riêng.
 - **Version `15ceb92e-b604-4a2d-8ac2-d215c244846d`**: Rà soát & sửa toàn bộ danh sách kiểm toán sản phẩm:
   - Xóa hoàn toàn 8 sân mẫu cũ dùng ảnh nước ngoài & SĐT trùng (`BASE_VENUES`); đồng bộ live SQLite `seeded_vn_v7` giữ sạch **200 sân Việt Nam thật** (192 sân có SĐT xác thực, xóa sạch 195 chuỗi điểm đánh giá không rõ nguồn gốc, sửa 2 SĐT trùng khác chuỗi).
   - Bỏ chặn đăng nhập thừa trên trang chủ — cho xem tự do `/san/`, `/keo/`, `/nguoi-choi/`, chỉ hỏi đăng nhập khi vào/mở kèo hoặc đặt sân.

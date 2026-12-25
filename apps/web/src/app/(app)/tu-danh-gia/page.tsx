@@ -6,11 +6,12 @@ import { ArrowLeft, ArrowRight, Check, MapPin, Pencil, Plus, Radio, Sparkles, Us
 import { DISTRICTS, LEVELS, LEVEL_NOTES, SPORTS, sportById, type SportId } from "@/lib/data";
 import { normalizePhone } from "@/lib/phone";
 import { MAX_STRENGTHS, SKILLS, positionOf, strengthNames, type SportProfile } from "@/lib/skills";
+import { SAFETY_ALERT } from "@/lib/safety";
 import { useStore } from "@/lib/store";
 import { CourtArt } from "@/components/CourtArt";
 import { RequireLogin } from "@/components/app/common";
 import { PositionCourt, Radar, StrengthPicker } from "@/components/app/players";
-import { Title, btn, card, cx, field, useToast } from "@/components/ui";
+import { SportPicker, Title, btn, card, cx, field, useToast } from "@/components/ui";
 
 type Draft = { level?: number; positions: string[]; strengths: string[] };
 const STEPS = ["Trình độ", "Vị trí", "Điểm mạnh"];
@@ -46,7 +47,7 @@ function Profile() {
   const pickSport = (id: SportId) => { setSport(id); setStep(me.skills[id] && !drafts[id] ? 3 : 0); };
   const go = async () => {
     if (step < 2) return setStep(step + 1);
-    if (friendName.trim() || friendPhone.trim()) {
+    if (SAFETY_ALERT && (friendName.trim() || friendPhone.trim())) {
       const p = normalizePhone(friendPhone);
       if (!friendName.trim() || !p) {
         toast("Nhập đủ tên và số di động hợp lệ của người thân (hoặc để trống nếu chưa cài)");
@@ -65,14 +66,8 @@ function Profile() {
 
   return (
     <div>
-      <Title>Hồ sơ cá nhân</Title>
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="radiogroup" aria-label="Môn">
-        {SPORTS.map((s) => (
-          <button key={s.id} role="radio" aria-checked={sport === s.id} onClick={() => pickSport(s.id)} className={cx("flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border pl-2 pr-4 text-[15px] font-medium transition", sport === s.id ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-control")}>
-            <CourtArt sport={s.id} className="h-8 w-11 overflow-hidden rounded-[8px] [&>svg]:h-full [&>svg]:w-full" />{s.name}{me.skills[s.id] && <Check size={16} strokeWidth={2.6} aria-label="Đã có hồ sơ" />}
-          </button>
-        ))}
-      </div>
+      <Title>Hồ sơ của tôi</Title>
+      <SportPicker value={sport} onChange={pickSport} done={(id) => !!me.skills[id]} />
 
       <div ref={top} className="scroll-mt-20" />
       {step === 3 && saved ? <Result sport={sport} p={saved} next={next} edit={() => { setDrafts({ ...drafts, [sport]: blank(saved) }); setStep(0); }} /> : (
@@ -95,7 +90,7 @@ function Profile() {
                 {LEVELS.map((l, i) => {
                   const on = d.level === i;
                   return (
-                    <button key={l} type="button" role="radio" aria-checked={on} onClick={() => up({ level: i })} className={cx("flex items-start gap-4 rounded-[16px] border-[1.5px] p-4 text-left transition active:scale-[.99]", on ? "border-bib bg-bib-pale" : "border-line hover:border-control")}>
+                    <button key={l} type="button" role="radio" aria-checked={on} onClick={() => up({ level: i })} className={cx("flex items-start gap-4 rounded-card border-[1.5px] p-4 text-left transition active:scale-[.99]", on ? "border-bib bg-bib-pale" : "border-line hover:border-control")}>
                       <span aria-hidden="true" className="flex h-11 items-end gap-1">{LEVELS.map((_, k) => <i key={k} className={cx("w-2 rounded-full", k <= i ? "bg-bib" : "bg-line")} style={{ height: 14 + k * 10 }} />)}</span>
                       <span><b className="block text-[18px] font-semibold">{l}</b><span className="text-[15px] text-muted">{LEVEL_NOTES[i]}</span></span>
                     </button>
@@ -120,7 +115,8 @@ function Profile() {
               </div>
               <div className="mt-4"><StrengthPicker sport={sport} pos={d.positions[0]} value={d.strengths} onChange={(strengths) => up({ strengths })} /></div>
 
-              <div className="mt-6 rounded-[16px] border border-line bg-raised/70 p-4 sm:p-5">
+              {SAFETY_ALERT && (
+              <div className="mt-6 rounded-card border border-line bg-raised/70 p-4 sm:p-5">
                 <h3 className="flex items-center gap-2 text-[16px] font-semibold">
                   <Radio size={17} className="text-accent shrink-0" />
                   Người thân nhận cảnh báo an toàn (tùy chọn)
@@ -139,6 +135,7 @@ function Profile() {
                   </label>
                 </div>
               </div>
+              )}
             </>
           )}
 
@@ -172,7 +169,7 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
 
   return (
     <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
-      <section className="overflow-hidden rounded-[20px] bg-night p-6 text-white sm:p-7" aria-labelledby="kq">
+      <section className="overflow-hidden rounded-card bg-night p-6 text-white sm:p-7" aria-labelledby="kq">
         <p className="text-[15px] text-white/80">{sportById(sport).name} · {p.level !== undefined ? LEVELS[p.level] : ""}</p>
         <h2 id="kq" className="mt-1 font-display text-[32px] font-extrabold leading-[1.1] sm:text-[40px]">{best.name}</h2>
         {p.summary && <p className="mt-3 max-w-[54ch] text-[17px] text-white/90">{p.summary}</p>}
@@ -192,12 +189,12 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
             {next && next.startsWith("/san") ? (
               <>
                 <Link href={next} className={cx(btn.primary, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><MapPin size={18} />Tìm sân ngay</span><ArrowRight size={18} /></Link>
-                <Link href={`/keo/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />Tìm kèo đang tuyển</span><ArrowRight size={18} /></Link>
+                <Link href={`/keo/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />Tìm kèo</span><ArrowRight size={18} /></Link>
               </>
             ) : (
               <>
                 {next && !next.startsWith("/keo") && <Link href={next} className={cx(btn.primary, "h-13 justify-between text-[16px]")}>Tiếp tục<ArrowRight size={18} /></Link>}
-                <Link href={next && next.startsWith("/keo") ? next : `/keo/?mon=${sport}`} className={cx(next && !next.startsWith("/keo") ? btn.ghost : btn.primary, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />Tìm kèo đang tuyển</span><ArrowRight size={18} /></Link>
+                <Link href={next && next.startsWith("/keo") ? next : `/keo/?mon=${sport}`} className={cx(next && !next.startsWith("/keo") ? btn.ghost : btn.primary, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />Tìm kèo</span><ArrowRight size={18} /></Link>
                 <Link href={`/san/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><MapPin size={18} />Tìm sân gần bạn</span><ArrowRight size={18} /></Link>
               </>
             )}
@@ -240,6 +237,7 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
           </label>
         </section>
 
+        {SAFETY_ALERT && (
         <section className={cx(card, "p-5")} aria-labelledby="an-toan-hs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="an-toan-hs" className="flex items-center gap-2 font-semibold">
@@ -283,6 +281,7 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
             <button className={cx(btn.primary, "self-end")}>Lưu</button>
           </form>
         </section>
+        )}
 
         <button type="button" onClick={edit} className={cx(btn.ghost, "w-full")}><Pencil size={16} />Sửa hồ sơ {sportById(sport).name.toLowerCase()}</button>
       </div>
@@ -291,5 +290,5 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
 }
 
 export default function Page() {
-  return <RequireLogin what="tạo hồ sơ cá nhân"><Suspense><Profile /></Suspense></RequireLogin>;
+  return <RequireLogin what="tạo hồ sơ"><Suspense><Profile /></Suspense></RequireLogin>;
 }

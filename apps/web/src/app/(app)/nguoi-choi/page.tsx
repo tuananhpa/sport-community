@@ -10,7 +10,7 @@ import { SKILLS, positionOf, rankForPosition } from "@/lib/skills";
 import { useStore } from "@/lib/store";
 import { placeOf } from "@/components/app/common";
 import { InviteButton, PlayerRow, PositionCourt } from "@/components/app/players";
-import { Empty, ScreenSkeleton, Title, btn, card, cx, field, useHydrated, useToast } from "@/components/ui";
+import { Empty, ScreenSkeleton, SportPicker, Title, btn, card, cx, field, useHydrated, useToast } from "@/components/ui";
 
 function Players() {
   const hydrated = useHydrated();
@@ -39,11 +39,7 @@ function Players() {
   return (
     <div>
       <Title sub="Chọn vị trí đang thiếu để tìm và mời người chơi phù hợp.">Tìm người chơi</Title>
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
-        {SPORTS.map((s) => (
-          <button key={s.id} role="radio" aria-checked={sport === s.id} onClick={() => { setSport(s.id); setPos(SKILLS[s.id].positions[0].id); }} className={cx("h-10 whitespace-nowrap rounded-full px-4 text-[15px] font-medium transition", sport === s.id ? "bg-ink text-white" : "bg-surface text-muted hover:text-ink")}>{s.name}</button>
-        ))}
-      </div>
+      <SportPicker value={sport} onChange={(id) => { setSport(id); setPos(SKILLS[id].positions[0].id); }} />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="lg:sticky lg:top-6 lg:self-start">
@@ -60,19 +56,27 @@ function Players() {
               <select value={m?.id} onChange={(e) => setMId(e.target.value)} className={cx(field, "mt-1 text-ink")}>{mine.map((x) => <option key={x.id} value={x.id}>{relativeDay(x.date)} {minToHHMM(x.start)} · {placeOf(x)}</option>)}</select>
             </label>
           ) : (
-            <div className="mt-3 rounded-[12px] bg-bib-pale p-4 text-[15px]">
+            <div className="mt-3 rounded-card bg-bib-pale p-4 text-[15px]">
               <p>Bạn cần mở một kèo {sportById(sport).name.toLowerCase()} trước, rồi mới mời người vào được.</p>
               <Link href={`/keo/tao/?mon=${sport}&vi-tri=${pos}`} className={cx(btn.primary, "mt-3")}><Plus size={17} />Mở kèo cần {name}</Link>
             </div>
           )}
           {rows.length ? (
-            <ul className="mt-2 divide-y divide-line">
-              {rows.slice(0, 40).map((r, i) => (
-                <PlayerRow key={r.person.id} i={i} person={r.person} sport={sport} pos={pos} score={r.score} action={m ? <InviteButton state={state(r.person.id)} onClick={async () => { if ((await act("invite", { id: m.id, userId: r.person.id, pos })).ok) toast(`Đã gửi lời mời cho ${r.person.name}`); }} /> : undefined} />
+            <>
+              {!rows.some((r) => r.plays) && <p className="mt-4 text-[15px]">Chưa có ai chơi {name}. Bạn thử rủ người ở vị trí khác nhé.</p>}
+              {[rows.filter((r) => r.plays), rows.filter((r) => !r.plays)].map((group, k) => group.length > 0 && (
+                <div key={k}>
+                  {k === 1 && <h3 className="mt-5 text-[15px] font-semibold">Chơi vị trí khác</h3>}
+                  <ul className="mt-2 divide-y divide-line">
+                    {group.slice(0, 40).map((r, i) => (
+                      <PlayerRow key={r.person.id} i={i} person={r.person} sport={sport} pos={pos} score={r.score} action={m ? <InviteButton state={state(r.person.id)} onClick={async () => { if ((await act("invite", { id: m.id, userId: r.person.id, pos })).ok) toast(`Đã gửi lời mời cho ${r.person.name}`); }} /> : undefined} />
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </>
           ) : (
-            <div className="mt-4"><Empty title="Chưa có ai ở môn này" text="Mở kèo rồi gửi link cho bạn bè, họ đăng nhập là vào được." /></div>
+            <div className="mt-4"><Empty title="Chưa có ai ở môn này" text="Bạn mở kèo rồi rủ bạn bè vào nhé." /></div>
           )}
         </section>
       </div>

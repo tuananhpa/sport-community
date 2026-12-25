@@ -20,7 +20,7 @@ export function Booking() {
       {/* The pitch itself slides by underneath as you scroll. */}
       <motion.div aria-hidden="true" style={{ x }} className="absolute inset-y-0 left-0 -z-10 w-[190vw] md:w-[125vw]"><CourtArt sport="bong-da" className="h-full w-full [&>svg]:h-full [&>svg]:w-full" /></motion.div>
       <div className={cx(WRAP, "grid gap-8 lg:grid-cols-12 lg:items-center")}>
-        <div className="rounded-[24px] bg-night p-6 text-white md:p-9 lg:col-span-5">
+        <div className="rounded-card bg-night p-6 text-white md:p-9 lg:col-span-5">
           <h2 id="gs-h" className={H2}>Chọn ô, thấy giá, giữ sân</h2>
           <p className="mt-5 max-w-[42ch] text-[17px] text-white/85 md:text-[19px]">Mỗi ô là 30 phút. Tổng tiền hiện ngay khi bạn chọn giờ.</p>
         </div>

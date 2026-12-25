@@ -77,6 +77,6 @@ function ExpenseView() {
 }
 
 export default function Page() {
-  if (!FEATURES.split) return <Empty title="Tính năng này đang tạm đóng" action={<Link href="/keo/" className={btn.primary}>Tới Tuyển kèo</Link>} />;
+  if (!FEATURES.split) return <Empty title="Tính năng này đang tạm đóng" action={<Link href="/keo/" className={btn.primary}>Tìm kèo</Link>} />;
   return <RequireLogin what="xem khoản chia tiền"><Suspense><ExpenseView /></Suspense></RequireLogin>;
 }

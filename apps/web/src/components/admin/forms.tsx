@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { DISTRICTS, LEVELS, SPORTS, type SportId, type Venue } from "@/lib/data";
 import { todayISO } from "@/lib/date";
 import { minToHHMM, type PriceRule } from "@/lib/pricing";
+import { bookableCourts } from "@/lib/venue";
 import { MAX_STRENGTHS, SKILLS, positionOf, type Need } from "@/lib/skills";
 import type { AdminUser, Booking, Match } from "@/lib/types";
 import { PositionCourt, StrengthPicker } from "@/components/app/players";
@@ -19,7 +20,7 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
   const [d, setD] = useState({
     name: v?.name ?? "", sport: v?.sport ?? ("bong-da" as SportId), status: v?.status ?? "published", real: !v?.sample, district: v?.district ?? DISTRICTS[0].label, address: v?.address ?? "",
     pin: v && !v.byAddress ? `${v.lat}, ${v.lng}` : "", open: v?.open ?? 360, close: v?.close ?? 1320, phone: v?.phone ?? "", zalo: v?.zalo ?? "", ownerId: v?.ownerId ?? "", amenities: v?.amenities.join(", ") ?? "",
-    description: v?.description ?? "", cancelPolicy: v?.cancelPolicy ?? "", courts: v?.courts.map((c) => c.name).join("\n") ?? "Sân 1", photos: v?.photos ?? [], boards: v?.priceBoards ?? [], rules: v?.rules ?? ([] as PriceRule[]),
+    description: v?.description ?? "", cancelPolicy: v?.cancelPolicy ?? "", courts: v?.courts.map((c) => c.name).join("\n") ?? "Sân 1", noHours: !!v?.noHours, photos: v?.photos ?? [], boards: v?.priceBoards ?? [], rules: v?.rules ?? ([] as PriceRule[]),
   });
   const up = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
   const rule = (i: number, p: Partial<PriceRule>) => up({ rules: d.rules.map((r, k) => (k === i ? { ...r, ...p } : r)) });
@@ -28,7 +29,7 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
     if (d.pin.trim() && !m) return { ok: false as const, error: "Tọa độ chưa đúng, ví dụ 10.7791, 106.6669. Để trống nếu chưa có." };
     const near = DISTRICTS.find((x) => x.label === d.district) ?? DISTRICTS[0];
     return call("put-venue", v?.slug, {
-      name: d.name, sport: d.sport, status: d.status, sample: !d.real, district: d.district, address: d.address, lat: m ? +m[1] : near.lat, lng: m ? +m[2] : near.lng, byAddress: !m, open: d.open, close: d.close, phone: d.phone, zalo: d.zalo, ownerId: d.ownerId,
+      name: d.name, sport: d.sport, status: d.status, sample: !d.real, district: d.district, address: d.address, lat: m ? +m[1] : near.lat, lng: m ? +m[2] : near.lng, byAddress: !m, open: d.open, close: d.close, noHours: d.noHours && d.open === v?.open && d.close === v?.close, phone: d.phone, zalo: d.zalo, ownerId: d.ownerId,
       amenities: d.amenities.split(",").map((x) => x.trim()).filter(Boolean), description: d.description, cancelPolicy: d.cancelPolicy, photos: d.photos, priceBoards: d.boards, rules: d.rules,
       // A renamed court keeps its id, so its bookings stay with it.
       courts: d.courts.split("\n").map((x) => x.trim()).filter(Boolean).map((name, i) => ({ id: v?.courts.find((c) => c.name === name)?.id ?? (v && v.courts.length === d.courts.split("\n").filter((x) => x.trim()).length ? v.courts[i].id : `c-${crypto.randomUUID().slice(0, 8)}`), name })),
@@ -54,12 +55,12 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
         <p className="mb-1.5 text-[15px] font-medium">Giá theo khung giờ</p>
         {!d.rules.length && <p className="text-[15px] text-muted">Chưa có giá: trang sân hiện số điện thoại và Zalo.</p>}
         <ul className="grid gap-2">{d.rules.map((r, i) => (
-          <li key={i} className="grid grid-cols-[1fr_1fr_44px] gap-2 rounded-[12px] bg-raised p-2 sm:grid-cols-[1.4fr_1fr_1fr_1.2fr_44px]">
-            <select aria-label="Ngày" value={r.dayType} onChange={(e) => rule(i, { dayType: e.target.value as PriceRule["dayType"] })} className={cx(field, "col-span-2 sm:col-span-1")}><option value="weekday">Thứ 2 đến thứ 6</option><option value="weekend">Thứ 7, chủ nhật</option></select>
-            <button type="button" aria-label="Bỏ khung giờ này" onClick={() => up({ rules: d.rules.filter((_, k) => k !== i) })} className="grid size-11 place-items-center rounded-ctl hover:bg-line sm:order-last"><X size={18} /></button>
+          <li key={i} className="grid grid-cols-[1fr_1fr_44px] gap-2 rounded-card bg-raised p-2">
+            <select aria-label="Ngày" value={r.dayType} onChange={(e) => rule(i, { dayType: e.target.value as PriceRule["dayType"] })} className={cx(field, "col-span-2")}><option value="weekday">Thứ 2 đến thứ 6</option><option value="weekend">Thứ 7, chủ nhật</option></select>
+            <button type="button" aria-label="Bỏ khung giờ này" onClick={() => up({ rules: d.rules.filter((_, k) => k !== i) })} className="grid size-11 place-items-center rounded-ctl hover:bg-line"><X size={18} /></button>
             <select aria-label="Từ" value={r.from} onChange={(e) => rule(i, { from: +e.target.value })} className={field}>{HALF_HOURS.map((m) => <option key={m} value={m}>{minToHHMM(m)}</option>)}</select>
             <select aria-label="Đến" value={r.to} onChange={(e) => rule(i, { to: +e.target.value })} className={field}>{HALF_HOURS.map((m) => <option key={m} value={m}>{minToHHMM(m)}</option>)}</select>
-            <input aria-label="Giá mỗi giờ, đồng" type="number" min={0} step={5000} value={r.price} onChange={(e) => rule(i, { price: +e.target.value })} className={cx(field, "col-span-2 sm:col-span-1")} />
+            <input aria-label="Giá mỗi giờ, đồng" type="number" min={0} step={5000} value={r.price} onChange={(e) => rule(i, { price: +e.target.value })} className={cx(field, "col-span-2")} />
           </li>
         ))}</ul>
         <button type="button" onClick={() => up({ rules: [...d.rules, { dayType: "weekday", from: d.open, to: d.close, price: 100000 }] })} className={cx(btn.ghost, "mt-2")}><Plus size={17} />Thêm khung giờ</button>
@@ -67,7 +68,7 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
       <Photos label="Ảnh bảng giá" value={d.boards} max={6} onChange={(f) => setD((x) => ({ ...x, boards: f(x.boards) }))} />
       <Area label="Chính sách hủy" rows={2} value={d.cancelPolicy} onChange={(cancelPolicy) => up({ cancelPolicy })} />
       <Pick label="Chủ sân" value={d.ownerId} onChange={(ownerId) => up({ ownerId })} options={[["", "Admin quản lý"], ...data.users.map((u) => [u.id, `${u.name} · ${u.phone}`] as const)]} />
-      <Tick label="Đây là sân thật, thông tin đã kiểm tra" on={d.real} onChange={(real) => up({ real })} />
+      <Tick label="Đã gọi xác nhận, thông tin đúng" on={d.real} onChange={(real) => up({ real })} />
     </Editor>
   );
 }
@@ -97,7 +98,7 @@ export function SkillsForm({ u, onClose }: { u: AdminUser; onClose: () => void }
   const [sport, setSport] = useState<SportId>((Object.keys(u.skills)[0] as SportId) ?? "bong-da");
   const [d, setD] = useState(read(sport));
   return (
-    <Editor title={`Hồ sơ chơi của ${u.name}`} onClose={onClose} onSave={() => call("put-skills", u.id, { sport, ...d })}>
+    <Editor title={`Hồ sơ của ${u.name}`} onClose={onClose} onSave={() => call("put-skills", u.id, { sport, ...d })}>
       <Pick label="Môn" value={sport} onChange={(x) => { setSport(x as SportId); setD(read(x as SportId)); }} options={SPORTS.map((s) => [s.id, u.skills[s.id] ? `${s.name} (đã có hồ sơ)` : s.name] as const)} />
       <Pick label="Trình độ" value={d.level} onChange={(x) => setD({ ...d, level: +x })} options={LEVELS.map((l, i) => [i, l] as const)} />
       <div className="sm:col-span-2"><p className="mb-1.5 text-[15px] font-medium">Vị trí, nhiều nhất 3</p><PositionCourt sport={sport} label="Vị trí" active={(id) => d.positions.includes(id)} onPick={(id) => setD({ ...d, positions: d.positions.includes(id) ? d.positions.filter((x) => x !== id) : [...d.positions, id].slice(0, 3) })} /></div>
@@ -126,7 +127,7 @@ export function MatchForm({ m, onClose }: { m?: Match; onClose: () => void }) {
       <Text label="Nhiều nhất bao nhiêu người" type="number" value={d.max} onChange={(x) => up({ max: +x })} />
       <div className="sm:col-span-2"><p className="mb-1.5 text-[15px] font-medium">Vị trí còn thiếu</p><ul className="flex flex-wrap gap-2">{SKILLS[d.sport].positions.map((p) => { const n = d.needs.find((x) => x.pos === p.id)?.count ?? 0; return <li key={p.id} className="flex items-center rounded-full bg-raised"><button type="button" aria-label={`Bớt ${p.name}`} disabled={!n} onClick={() => need(p.id, -1)} className="grid size-11 place-items-center disabled:opacity-30">−</button><span className="px-1 text-[15px]">{positionOf(d.sport, p.id)!.name} <b className="num">{n}</b></span><button type="button" aria-label={`Thêm ${p.name}`} onClick={() => need(p.id, 1)} className="grid size-11 place-items-center">+</button></li>; })}</ul></div>
       <Text label="Phí mỗi người, đồng" type="number" value={d.fee} onChange={(x) => up({ fee: +x })} />
-      <Pick label="Ai thấy kèo" value={d.visibility} onChange={(x) => up({ visibility: x as typeof d.visibility })} options={[["public", "Mọi người"], ["private", "Chỉ người có link"]]} />
+      <Pick label="Ai thấy kèo" value={d.visibility} onChange={(x) => up({ visibility: x as typeof d.visibility })} options={[["public", "Mọi người"], ["private", "Chỉ người được gửi"]]} />
       <Area label="Ghi chú" value={d.note} onChange={(note) => up({ note })} />
       {m && <Tick label={m.cancelled ? "Kèo đã hủy" : "Hủy kèo và báo cho người tham gia"} on={d.cancelled} onChange={(x) => up({ cancelled: m.cancelled || x })} />}
     </Editor>
@@ -136,13 +137,13 @@ export function MatchForm({ m, onClose }: { m?: Match; onClose: () => void }) {
 export function BookingForm({ b, onClose }: { b?: Booking; onClose: () => void }) {
   const { data, call } = useDesk();
   const first = data.venues.find((v) => v.slug === b?.venueSlug) ?? data.venues[0];
-  const [d, setD] = useState({ venueSlug: first?.slug ?? "", courtId: b?.courtId ?? first?.courts[0]?.id ?? "", date: b?.date ?? todayISO(), start: b?.start ?? 1140, slots: b?.slots ?? 3, status: b?.status ?? "confirmed", guestName: b?.guestName ?? "", guestPhone: b?.guestPhone ?? "", reason: "" });
+  const [d, setD] = useState({ venueSlug: first?.slug ?? "", courtId: b?.courtId ?? (first ? bookableCourts(first)[0].id : ""), date: b?.date ?? todayISO(), start: b?.start ?? 1140, slots: b?.slots ?? 3, status: b?.status ?? "confirmed", guestName: b?.guestName ?? "", guestPhone: b?.guestPhone ?? "", reason: "" });
   const up = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
   const v = data.venues.find((x) => x.slug === d.venueSlug);
   return (
     <Editor title={b ? "Sửa lượt đặt" : "Thêm lượt đặt"} onClose={onClose} onSave={() => call(b ? "put-booking" : "add-booking", b?.id, d)}>
-      {b ? <p className="self-end pb-2.5 font-medium">{v?.name ?? "Sân đã xóa"}</p> : <Pick label="Sân" value={d.venueSlug} onChange={(venueSlug) => up({ venueSlug, courtId: data.venues.find((x) => x.slug === venueSlug)?.courts[0]?.id ?? "" })} options={data.venues.map((x) => [x.slug, x.name] as const)} />}
-      <Pick label="Sân con" value={d.courtId} onChange={(courtId) => up({ courtId })} options={(v?.courts ?? []).map((c) => [c.id, c.name] as const)} />
+      {b ? <p className="self-end pb-2.5 font-medium">{v?.name ?? "Sân đã xóa"}</p> : <Pick label="Sân" value={d.venueSlug} onChange={(venueSlug) => { const x = data.venues.find((y) => y.slug === venueSlug); up({ venueSlug, courtId: x ? bookableCourts(x)[0].id : "" }); }} options={data.venues.map((x) => [x.slug, x.name] as const)} />}
+      <Pick label="Sân con" value={d.courtId} onChange={(courtId) => up({ courtId })} options={(v ? bookableCourts(v) : []).map((c) => [c.id, c.name] as const)} />
       <Text label="Ngày" type="date" value={d.date} onChange={(date) => up({ date })} />
       <Time label="Bắt đầu" value={d.start} onChange={(start) => up({ start })} to={1410} />
       <Pick label="Chơi bao lâu" value={d.slots} onChange={(x) => up({ slots: +x })} options={Array.from({ length: Math.max(12, d.slots) }, (_, i) => [i + 1, `${((i + 1) / 2).toLocaleString("vi-VN")} giờ`] as const)} />

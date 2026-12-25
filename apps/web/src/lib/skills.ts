@@ -21,7 +21,6 @@ export type Skill = { id: string; name: string };
 export type Position = {
   id: string;
   name: string;
-  short: string;
   /** Weight of each skill for this position. Missing = does not count. */
   weights: Record<string, number>;
   /** Spot on the sport's court drawing, 0..1 along its length and width. */
@@ -36,58 +35,58 @@ export const SKILLS: Record<SportId, SportSkills> = {
   "bong-da": {
     skills: S({ shoot: "Dứt điểm", speed: "Tốc độ", dribble: "Rê bóng", pass: "Chuyền", defend: "Phòng ngự", stamina: "Thể lực", keep: "Bắt bóng" }),
     positions: [
-      { id: "gk", name: "Thủ môn", short: "TM", weights: { keep: 6, pass: 1, defend: 1 }, x: 0.05, y: 0.5 },
-      { id: "cb", name: "Hậu vệ", short: "HV", weights: { defend: 5, stamina: 2, pass: 2, speed: 1 }, x: 0.2, y: 0.5 },
-      { id: "cm", name: "Tiền vệ", short: "TV", weights: { pass: 4, stamina: 3, dribble: 2, defend: 1 }, x: 0.4, y: 0.72 },
-      { id: "wg", name: "Tiền đạo cánh", short: "Cánh", weights: { speed: 4, dribble: 4, pass: 1, shoot: 2 }, x: 0.62, y: 0.18 },
-      { id: "cf", name: "Tiền đạo cắm", short: "CF", weights: { shoot: 5, speed: 2, dribble: 2, stamina: 1 }, x: 0.78, y: 0.5 },
+      { id: "gk", name: "Thủ môn", weights: { keep: 6, pass: 1, defend: 1 }, x: 0.08, y: 0.5 },
+      { id: "cb", name: "Hậu vệ", weights: { defend: 5, stamina: 2, pass: 2, speed: 1 }, x: 0.24, y: 0.2 },
+      { id: "cm", name: "Tiền vệ", weights: { pass: 4, stamina: 3, dribble: 2, defend: 1 }, x: 0.42, y: 0.74 },
+      { id: "wg", name: "Tiền đạo cánh", weights: { speed: 4, dribble: 4, pass: 1, shoot: 2 }, x: 0.6, y: 0.2 },
+      { id: "cf", name: "Tiền đạo cắm", weights: { shoot: 5, speed: 2, dribble: 2, stamina: 1 }, x: 0.8, y: 0.62 },
     ],
   },
   "cau-long": {
     skills: S({ net: "Bỏ nhỏ, lưới", smash: "Đập cầu", defend: "Phòng thủ", move: "Di chuyển", serve: "Giao cầu" }),
     positions: [
-      { id: "front", name: "Đánh trước", short: "Trước", weights: { net: 5, serve: 2, move: 2 }, x: 0.38, y: 0.5 },
-      { id: "back", name: "Đánh sau", short: "Sau", weights: { smash: 5, move: 3, defend: 1 }, x: 0.12, y: 0.5 },
-      { id: "single", name: "Đánh đơn", short: "Đơn", weights: { move: 4, defend: 3, net: 2, smash: 2 }, x: 0.25, y: 0.24 },
+      { id: "front", name: "Đánh trước", weights: { net: 5, serve: 2, move: 2 }, x: 0.44, y: 0.7 },
+      { id: "back", name: "Đánh sau", weights: { smash: 5, move: 3, defend: 1 }, x: 0.12, y: 0.7 },
+      { id: "single", name: "Đánh đơn", weights: { move: 4, defend: 3, net: 2, smash: 2 }, x: 0.28, y: 0.2 },
     ],
   },
   pickleball: {
-    skills: S({ dink: "Dink", drive: "Drive", volley: "Vô lê", serve: "Giao bóng", move: "Di chuyển" }),
+    skills: S({ dink: "Đánh nhẹ", drive: "Đánh mạnh", volley: "Vô lê", serve: "Giao bóng", move: "Di chuyển" }),
     positions: [
-      { id: "kitchen", name: "Đánh lưới", short: "Lưới", weights: { dink: 5, volley: 4, move: 1 }, x: 0.36, y: 0.3 },
-      { id: "base", name: "Cuối sân", short: "Cuối", weights: { drive: 5, serve: 2, move: 3 }, x: 0.08, y: 0.7 },
+      { id: "kitchen", name: "Đánh lưới", weights: { dink: 5, volley: 4, move: 1 }, x: 0.36, y: 0.3 },
+      { id: "base", name: "Cuối sân", weights: { drive: 5, serve: 2, move: 3 }, x: 0.08, y: 0.7 },
     ],
   },
   tennis: {
     skills: S({ forehand: "Thuận tay", backhand: "Trái tay", serve: "Giao bóng", volley: "Vô lê", stamina: "Thể lực" }),
     positions: [
-      { id: "baseline", name: "Cuối sân", short: "Cuối", weights: { forehand: 4, backhand: 4, stamina: 2 }, x: 0.06, y: 0.5 },
-      { id: "net", name: "Lên lưới", short: "Lưới", weights: { volley: 5, serve: 3, forehand: 1 }, x: 0.36, y: 0.5 },
+      { id: "baseline", name: "Cuối sân", weights: { forehand: 4, backhand: 4, stamina: 2 }, x: 0.06, y: 0.5 },
+      { id: "net", name: "Lên lưới", weights: { volley: 5, serve: 3, forehand: 1 }, x: 0.36, y: 0.5 },
     ],
   },
   "bong-ro": {
     skills: S({ handle: "Dẫn bóng", three: "Ném xa", layup: "Lên rổ", pass: "Chuyền", rebound: "Bắt bảng", defend: "Phòng thủ" }),
     positions: [
-      { id: "pg", name: "Hậu vệ dẫn bóng", short: "PG", weights: { handle: 5, pass: 4, three: 1 }, x: 0.42, y: 0.5 },
-      { id: "sg", name: "Hậu vệ ghi điểm", short: "SG", weights: { three: 5, handle: 2, defend: 2 }, x: 0.3, y: 0.18 },
-      { id: "sf", name: "Tiền phong", short: "SF", weights: { layup: 4, defend: 3, rebound: 2, three: 1 }, x: 0.2, y: 0.82 },
-      { id: "c", name: "Trung phong", short: "C", weights: { rebound: 5, defend: 4, layup: 2 }, x: 0.1, y: 0.5 },
+      { id: "pg", name: "Hậu vệ dẫn bóng", weights: { handle: 5, pass: 4, three: 1 }, x: 0.57, y: 0.5 },
+      { id: "sg", name: "Hậu vệ ghi điểm", weights: { three: 5, handle: 2, defend: 2 }, x: 0.32, y: 0.14 },
+      { id: "sf", name: "Tiền phong", weights: { layup: 4, defend: 3, rebound: 2, three: 1 }, x: 0.29, y: 0.85 },
+      { id: "c", name: "Trung phong", weights: { rebound: 5, defend: 4, layup: 2 }, x: 0.08, y: 0.5 },
     ],
   },
   "bong-chuyen": {
     skills: S({ set: "Chuyền hai", spike: "Đập bóng", block: "Chắn", receive: "Đỡ bước một", serve: "Phát bóng" }),
     positions: [
-      { id: "setter", name: "Chuyền hai", short: "C2", weights: { set: 6, serve: 1, block: 1 }, x: 0.42, y: 0.76 },
-      { id: "outside", name: "Chủ công", short: "CC", weights: { spike: 5, receive: 2, serve: 2 }, x: 0.4, y: 0.16 },
-      { id: "middle", name: "Phụ công", short: "PC", weights: { block: 5, spike: 3 }, x: 0.42, y: 0.46 },
-      { id: "libero", name: "Libero", short: "L", weights: { receive: 6, set: 1 }, x: 0.12, y: 0.5 },
+      { id: "setter", name: "Chuyền hai", weights: { set: 6, serve: 1, block: 1 }, x: 0.27, y: 0.84 },
+      { id: "outside", name: "Chủ công", weights: { spike: 5, receive: 2, serve: 2 }, x: 0.27, y: 0.14 },
+      { id: "middle", name: "Phụ công", weights: { block: 5, spike: 3 }, x: 0.45, y: 0.5 },
+      { id: "libero", name: "Libero", weights: { receive: 6, set: 1 }, x: 0.06, y: 0.5 },
     ],
   },
   "bong-ban": {
     skills: S({ attack: "Giật, bạt", block: "Chặn đẩy", serve: "Giao bóng", spin: "Xoáy", move: "Di chuyển" }),
     positions: [
-      { id: "attack", name: "Tấn công", short: "Công", weights: { attack: 5, serve: 2, spin: 2, move: 1 }, x: 0.12, y: 0.28 },
-      { id: "defend", name: "Phòng thủ", short: "Thủ", weights: { block: 5, spin: 3, move: 2 }, x: 0.12, y: 0.74 },
+      { id: "attack", name: "Tấn công", weights: { attack: 5, serve: 2, spin: 2, move: 1 }, x: 0.12, y: 0.28 },
+      { id: "defend", name: "Phòng thủ", weights: { block: 5, spin: 3, move: 2 }, x: 0.12, y: 0.74 },
     ],
   },
 };
@@ -104,7 +103,7 @@ export const STRENGTHS: Record<SportId, Strength[]> = {
     drop: ["Bỏ nhỏ", "net"], kill: ["Chụp lưới", "net"], smash: ["Đập cầu", "smash"], clear: ["Phông cầu sâu", "smash"], block: ["Đỡ đập", "defend"], drive: ["Tạt cầu", "defend"], foot: ["Di chuyển nhanh", "move"], endure: ["Bền sức", "move"], serve: ["Giao cầu", "serve"],
   }),
   pickleball: T({
-    dink: ["Dink bền", "dink"], reset: ["Hãm bóng về kitchen", "dink"], drive: ["Drive mạnh", "drive"], third: ["Cú thứ ba", "drive"], volley: ["Vô lê trên lưới", "volley"], hands: ["Phản xạ gần lưới", "volley"], serve: ["Giao bóng sâu", "serve"], foot: ["Di chuyển, bọc đồng đội", "move"],
+    dink: ["Đánh nhẹ sát lưới (dink)", "dink"], reset: ["Hãm bóng về sát lưới", "dink"], drive: ["Đánh mạnh, bóng thấp", "drive"], third: ["Cú đánh thứ ba", "drive"], volley: ["Vô lê trên lưới", "volley"], hands: ["Phản xạ gần lưới", "volley"], serve: ["Giao bóng sâu", "serve"], foot: ["Di chuyển, bọc đồng đội", "move"],
   }),
   tennis: T({
     fore: ["Thuận tay", "forehand"], spin: ["Bóng xoáy", "forehand"], back: ["Trái tay", "backhand"], slice: ["Cắt bóng", "backhand"], serve: ["Giao bóng mạnh", "serve"], ret: ["Trả giao bóng", "backhand"], volley: ["Vô lê", "volley"], smash: ["Đập bóng bổng", "volley"], endure: ["Đánh bền", "stamina"],

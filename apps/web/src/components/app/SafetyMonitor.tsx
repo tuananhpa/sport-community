@@ -72,7 +72,7 @@ export function SafetyMonitor() {
         smsSent: r.ok ? r.smsSent : false,
         text: r.ok ? r.alertText : undefined,
       });
-      if (r.ok) toast(`Đã gửi cảnh báo GPS bất thường tới ${trusted.name}`);
+      toast(r.ok && r.smsSent ? `Đã nhắn cho ${trusted.name}` : `Chưa nhắn được cho ${trusted.name}, bạn hãy tự gọi`);
     };
 
     const watchId = navigator.geolocation.watchPosition(

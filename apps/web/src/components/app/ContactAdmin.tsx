@@ -35,7 +35,7 @@ function SupportChat() {
     const senderName = me ? me.name : name.trim();
     const senderReach = me ? me.phone : reach.trim();
     if (senderName.length < 2 || senderReach.length < 6) {
-      setErr("Nhập tên và SĐT, Zalo hoặc email để admin liên hệ lại.");
+      setErr("Nhập tên và số điện thoại, Zalo hoặc email để admin liên hệ lại.");
       return;
     }
     setErr("");
@@ -68,7 +68,7 @@ function SupportChat() {
 
       <div className="flex-1 overflow-y-auto bg-ground/70 p-4 space-y-3" role="log" aria-live="polite">
         <div className="flex justify-start">
-          <div className="max-w-[85%] rounded-[18px] rounded-bl-[6px] border border-line bg-surface px-4 py-2.5 text-[15px]">
+          <div className="max-w-[85%] rounded-card rounded-bl-[6px] border border-line bg-surface px-4 py-2.5 text-[15px]">
             Chào bạn, bạn cần hỏi về sân, tài khoản hay báo lỗi cứ nhắn tại đây. Admin sẽ trả lời sớm nhất.
           </div>
         </div>
@@ -97,7 +97,7 @@ function SupportChat() {
               </span>
               <div
                 className={cx(
-                  "max-w-[85%] whitespace-pre-wrap break-words rounded-[18px] px-4 py-2.5 text-[15px] leading-snug",
+                  "max-w-[85%] whitespace-pre-wrap break-words rounded-card px-4 py-2.5 text-[15px] leading-snug",
                   isUser ? "bg-ink text-white rounded-br-[6px]" : "bg-accent-pale text-ink rounded-bl-[6px]",
                 )}
               >
@@ -126,7 +126,7 @@ function SupportChat() {
         {!me && (
           <div className="grid gap-2 sm:grid-cols-2">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên của bạn" aria-label="Tên của bạn" className={cx(field, "h-10 text-[14px]")} />
-            <input value={reach} onChange={(e) => setReach(e.target.value)} placeholder="SĐT, Zalo hoặc email" aria-label="Số điện thoại, Zalo hoặc email" className={cx(field, "h-10 text-[14px]")} />
+            <input value={reach} onChange={(e) => setReach(e.target.value)} placeholder="Số điện thoại, Zalo hoặc email" aria-label="Số điện thoại, Zalo hoặc email" className={cx(field, "h-10 text-[14px]")} />
           </div>
         )}
         {err && <p role="alert" className="text-[13px] font-medium text-bad-ink">{err}</p>}
@@ -181,7 +181,7 @@ export function ContactAdmin() {
             <h2 id="lh-nhanh" className="font-semibold">Kênh liên hệ nhanh</h2>
             <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
               {ways.map(({ Icon, t, d, href, tone }) => (
-                <li key={t}><a href={href} {...(href.startsWith("https") ? { target: "_blank", rel: "noreferrer" } : {})} className={cx(card, "flex items-center gap-4 p-4 transition hover:border-control")}><span className={cx("grid size-13 shrink-0 place-items-center rounded-[14px] text-white", tone)}><Icon size={24} /></span><span className="min-w-0"><b className="block font-semibold">{t}</b><span className="block truncate text-muted">{d}</span></span></a></li>
+                <li key={t}><a href={href} {...(href.startsWith("https") ? { target: "_blank", rel: "noreferrer" } : {})} className={cx(card, "flex items-center gap-4 p-4 transition hover:border-control")}><span className={cx("grid size-13 shrink-0 place-items-center rounded-card text-white", tone)}><Icon size={24} /></span><span className="min-w-0"><b className="block font-semibold">{t}</b><span className="block truncate text-muted">{d}</span></span></a></li>
               ))}
             </ul>
             {c.hours && <p className="mt-3 text-[15px] text-muted">Giờ hỗ trợ: {c.hours}</p>}

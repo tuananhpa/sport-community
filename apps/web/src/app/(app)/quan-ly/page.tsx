@@ -54,13 +54,13 @@ function Overview() {
           <h1 className="font-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]">Tổng quan</h1>
           <p className="text-muted">{formatDay(today)} · {venues.length} sân đang hiển thị</p>
         </div>
-        <div className="flex gap-2">
-          <label className="sr-only" htmlFor="scope">Sân</label>
-          <select id="scope" value={scope} onChange={(e) => setScope(e.target.value)} className="h-11 px-3 rounded-ctl border border-control bg-surface font-medium">
+        <div className="flex w-full gap-2 sm:w-auto">
+          {venues.length > 1 && <><label className="sr-only" htmlFor="scope">Sân</label>
+          <select id="scope" value={scope} onChange={(e) => setScope(e.target.value)} className="h-11 min-w-0 flex-1 rounded-ctl border border-control bg-surface px-3 font-medium sm:max-w-[320px]">
             <option value="all">Tất cả sân</option>
             {venues.map((v) => <option key={v.slug} value={v.slug}>{v.name}</option>)}
-          </select>
-          <Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} /><span className="hidden sm:inline">Đăng sân</span></Link>
+          </select></>}
+          <Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>
         </div>
       </div>
 
@@ -76,15 +76,15 @@ function Overview() {
           <section className={cx(card, "p-5")} aria-labelledby="rev">
             <h2 id="rev" className="font-semibold">Doanh thu theo ngày</h2>
             <p className="text-[14px] text-muted">{week ? <>Cao nhất {formatVND(max)} vào {formatDay(series.find((x) => x.sum === max)!.d)}</> : "Chưa có giờ đặt nào trong 7 ngày. Khách gọi điện thì thêm tay ở Lịch sân để số này đúng."}</p>
-            <div className="mt-5 h-[220px] flex items-end gap-2 sm:gap-4" role="img" aria-label={series.map((x) => `${formatDay(x.d)} ${formatVND(x.sum)}`).join(", ")}>
+            {week > 0 && <div className="mt-5 h-[220px] flex items-end gap-2 sm:gap-4" role="img" aria-label={series.map((x) => `${formatDay(x.d)} ${formatVND(x.sum)}`).join(", ")}>
               {series.map((x) => (
                 <div key={x.d} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                  <span className="text-[12px] text-muted num">{Math.round(x.sum / 100000) / 10}tr</span>
+                  <span className="whitespace-nowrap text-[12px] text-muted num">{x.sum ? `${(Math.round(x.sum / 100000) / 10).toLocaleString("vi-VN")} triệu` : "0"}</span>
                   <div className={cx("w-full max-w-[56px] rounded-t-[6px] transition-[height] duration-700", x.d === today ? "bg-accent" : "bg-[#b9d6c4]")} style={{ height: `${(x.sum / max) * 160}px` }} />
-                  <span className={cx("text-[12px] num", x.d === today ? "text-ink font-medium" : "text-faint")}>{x.d === today ? "Hôm nay" : `${weekdayShort(x.d)} ${fromISO(x.d).getDate()}`}</span>
+                  <span className={cx("whitespace-nowrap text-[12px] num", x.d === today ? "text-ink font-medium" : "text-faint")}>{x.d === today ? "Hôm nay" : `${weekdayShort(x.d)} ${fromISO(x.d).getDate()}`}</span>
                 </div>
               ))}
-            </div>
+            </div>}
           </section>
 
           <section className={cx(card, "p-5")} aria-labelledby="td">

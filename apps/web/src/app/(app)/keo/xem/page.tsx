@@ -112,13 +112,13 @@ function MatchView() {
                     <button
                       type="button"
                       onClick={async () => {
-                        if (!confirm(`Kick ${pName} khỏi kèo?`)) return;
-                        if ((await act("kick", { id: m.id, userId: x.userId })).ok) toast(`Đã mời ${pName} rời kèo`);
+                        if (!confirm(`Mời ${pName} ra khỏi kèo?`)) return;
+                        if ((await act("kick", { id: m.id, userId: x.userId })).ok) toast(`Đã mời ${pName} ra khỏi kèo`);
                       }}
                       className="inline-flex h-8 items-center gap-1 rounded-ctl border border-control bg-surface px-2.5 text-[13px] font-medium text-bad-ink hover:bg-bad-bg"
                     >
                       <UserMinus size={13} />
-                      Kick
+                      Mời ra
                     </button>
                   </div>
                 )}
@@ -133,17 +133,17 @@ function MatchView() {
 
   return (
     <div className="max-w-[900px]">
-      <BackLink href="/keo/">Tuyển kèo</BackLink>
+      <BackLink href="/keo/">Tìm kèo</BackLink>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-muted num">{relativeDay(m.date)} · {formatDay(m.date)} · {minToHHMM(m.start)}–{minToHHMM(m.start + m.duration)}</p>
+          <p className="text-muted num">{relativeDay(m.date) === formatDay(m.date) ? formatDay(m.date) : `${relativeDay(m.date)}, ${formatDay(m.date)}`} · {minToHHMM(m.start)}–{minToHHMM(m.start + m.duration)}</p>
           <h1 className="mt-1 font-display text-[28px] font-extrabold leading-[1.1] sm:text-[34px]">{placeOf(m, custom)}</h1>
           {v && <Link href={venueHref(v)} className="text-accent text-[15px] hover:underline">{v.address}</Link>}
         </div>
         <SportChip id={m.sport} size="md" />
       </div>
       {invite && !m.cancelled && (
-        <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-night p-4 text-white sm:p-5" aria-label="Lời mời">
+        <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-night p-4 text-white sm:p-5" aria-label="Lời mời">
           <p className="text-[17px]"><b className="font-semibold">{personOf(invite.fromId).name}</b> mời bạn{invite.pos ? ` chơi ${positionOf(m.sport, invite.pos)?.name.toLowerCase()}` : " vào kèo này"}.</p>
           <div className="flex gap-2">
             <button onClick={async () => { const r = await act("answer", { id: invite.id, yes: true }); if (r.ok) toast(r.status === "waitlist" ? "Kèo vừa đủ, bạn đang ở hàng chờ" : "Đã tham gia kèo"); }} className="h-11 rounded-ctl bg-bib px-5 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450] active:scale-[.98]">Tham gia</button>
@@ -155,20 +155,20 @@ function MatchView() {
 
       <div className="mt-5 grid gap-4 md:grid-cols-[1fr_300px]">
         <div className="min-w-0 space-y-4 order-2 md:order-1">
-          <LineupCourt m={m} big className="rounded-[20px]" />
+          <LineupCourt m={m} big className="rounded-card" />
           {gaps.length > 0 && !full && !m.cancelled && (
-            <section className="rounded-[20px] bg-bib-pale p-5" aria-labelledby="thieu">
+            <section className="rounded-card bg-bib-pale p-5" aria-labelledby="thieu">
               <h2 id="thieu" className="font-display text-[21px] font-extrabold leading-tight text-[#5c1d02]">Đang thiếu {gaps.map((g) => `${g.count} ${positionOf(m.sport, g.pos)!.name.toLowerCase()}`).join(", ")}</h2>
               {!host && mine?.status !== "going" && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {gaps.map((g) => (
-                    <button key={g.pos} onClick={() => answer("going", g.pos)} className={cx("inline-flex h-11 items-center gap-2 rounded-[10px] px-4 font-medium transition active:scale-[.97]", fit?.pos === g.pos ? "bg-bib text-[#2a0d00] hover:bg-[#ff8450]" : "bg-surface hover:bg-raised")}>
-                      Nhận {positionOf(m.sport, g.pos)!.name.toLowerCase()}
+                    <button key={g.pos} onClick={() => answer("going", g.pos)} className={cx("inline-flex h-11 items-center gap-2 rounded-ctl px-4 font-medium transition active:scale-[.97]", fit?.pos === g.pos ? "bg-bib text-[#2a0d00] hover:bg-[#ff8450]" : "bg-surface hover:bg-raised")}>
+                      Vào vị trí {positionOf(m.sport, g.pos)!.name.toLowerCase()}
                     </button>
                   ))}
                 </div>
               )}
-              {!host && !mySkills && <p className="mt-3 text-[15px] text-[#5c1d02]"><Link href={`/tu-danh-gia/?mon=${m.sport}&next=${encodeURIComponent(`/keo/xem/?id=${m.id}`)}`} className="font-medium underline underline-offset-4">Tạo hồ sơ cá nhân</Link> để chọn vị trí phù hợp.</p>}
+              {!host && !mySkills && <p className="mt-3 text-[15px] text-[#5c1d02]"><Link href={`/tu-danh-gia/?mon=${m.sport}&next=${encodeURIComponent(`/keo/xem/?id=${m.id}`)}`} className="font-medium underline underline-offset-4">Tạo hồ sơ của bạn</Link> để chọn vị trí phù hợp.</p>}
             </section>
           )}
           {host && !full && !m.cancelled && gaps.map((g) => {
@@ -181,7 +181,7 @@ function MatchView() {
                     {list.map((r, i) => <PlayerRow key={r.person.id} i={i} person={r.person} sport={m.sport} pos={g.pos} score={r.score} action={<InviteButton state={askState(m, r.person.id, isIn(r.person.id))} onClick={async () => { if ((await act("invite", { id: m.id, userId: r.person.id, pos: g.pos })).ok) toast(`Đã gửi lời mời cho ${r.person.name}`); }} />} />)}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-[14px] text-muted">Chưa có người chơi ở môn này. Gửi link kèo để mời bạn bè.</p>
+                  <p className="mt-2 text-[14px] text-muted">Chưa có người chơi ở môn này. Bạn chép đường dẫn gửi cho bạn bè nhé.</p>
                 )}
                 {list.length > 0 && <Link href={`/nguoi-choi/?mon=${m.sport}&vi-tri=${g.pos}&keo=${m.id}`} className={cx(btn.ghost, "mt-2 w-full")}><UserSearch size={17} />Xem thêm người chơi</Link>}
               </section>
@@ -196,7 +196,7 @@ function MatchView() {
             {m.note && <p className="px-4 py-3 rounded-inner bg-raised">{m.note}</p>}
             <Group title="Tham gia" list={going} allowTransfer />
             <Group title="Hàng chờ" list={wait} />
-            {going.length < m.min && <p className="text-[14px] text-warn-ink">Cần tối thiểu {m.min} người để chốt kèo, còn thiếu {m.min - going.length}.</p>}
+            {going.length < m.min && <p className="text-[14px] text-warn-ink">Ít nhất {m.min} người thì chơi, còn thiếu {m.min - going.length}.</p>}
           </div>
         </div>
 
@@ -214,47 +214,27 @@ function MatchView() {
                 >
                   {going.length >= m.max ? "Vào hàng chờ" : "Tham gia"}
                 </button>
-              ) : host ? (
-                <button
-                  type="button"
-                  onClick={() => { if (confirm("Hủy kèo này? Mọi người trong nhóm sẽ được báo.")) act("cancel-match", { id: m.id }); }}
-                  className="h-12 w-full rounded-ctl bg-[#c62828] font-semibold text-white transition hover:bg-[#a91e1e] active:scale-[.98]"
-                >
-                  Hủy kèo
-                </button>
-              ) : mine?.status === "going" && withinOneHour ? (
-                <button
-                  type="button"
-                  onClick={askToLeave}
-                  disabled={myLeaveRequested}
-                  className={cx(
-                    "h-12 w-full rounded-ctl font-semibold transition active:scale-[.98]",
-                    myLeaveRequested ? "border border-warn-ink/30 bg-warn-bg text-warn-ink" : "bg-[#c62828] text-white hover:bg-[#a91e1e]",
-                  )}
-                >
-                  {myLeaveRequested ? "Đã báo chủ kèo" : "Hủy kèo (báo chủ kèo)"}
-                </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => answer("declined")}
-                  className="h-12 w-full rounded-ctl bg-[#c62828] font-semibold text-white transition hover:bg-[#a91e1e] active:scale-[.98]"
-                >
-                  Hủy kèo
-                </button>
+                <>
+                  <Link href={`/nhom/xem/?id=${m.chatId}`} prefetch={false} className={cx(btn.primary, "h-12 w-full")}><MessagesSquare size={17} />Vào nhóm chat</Link>
+                  {host ? (
+                    <button type="button" onClick={() => { if (confirm("Hủy cả kèo này? Mọi người trong nhóm sẽ được báo.")) act("cancel-match", { id: m.id }); }} className={cx(btn.danger, "mt-3 w-full")}>Hủy cả kèo</button>
+                  ) : mine?.status === "going" && withinOneHour ? (
+                    <button type="button" onClick={askToLeave} disabled={myLeaveRequested} className={cx(btn.danger, "mt-3 w-full disabled:opacity-60")}>{myLeaveRequested ? "Đã báo chủ kèo" : "Báo chủ kèo xin rời"}</button>
+                  ) : (
+                    <button type="button" onClick={() => answer("declined")} className={cx(btn.danger, "mt-3 w-full")}>{mine?.status === "going" ? "Hủy tham gia" : "Rời hàng chờ"}</button>
+                  )}
+                </>
               )}
               {!host && mine?.status === "going" && (
-                <p className="mt-2.5 text-[13px] text-muted">
-                  {withinOneHour
-                    ? "Còn dưới 1 tiếng trước giờ chơi — hãy báo chủ kèo để rời kèo."
-                    : "Có thể tự hủy trước giờ chơi 1 tiếng."}
+                <p className="mt-2.5 text-[14px] text-muted">
+                  {withinOneHour ? "Còn dưới 1 tiếng là tới giờ chơi, bạn cần báo chủ kèo để rời." : "Bạn tự hủy được tới trước giờ chơi 1 tiếng."}
                 </p>
               )}
-              {joined && <Link href={`/nhom/xem/?id=${m.chatId}`} prefetch={false} className={cx(btn.ghost, "w-full mt-3")}><MessagesSquare size={17} />Vào nhóm chat</Link>}
             </div>
           )}
 
-          {/* Public host contact card */}
+          {/* The number arrives only once you are in the game */}
           <div className={cx(card, "p-4")}>
             <p className="text-[13px] text-muted">Chủ kèo</p>
             <div className="mt-2 flex items-center gap-2.5">
@@ -265,6 +245,7 @@ function MatchView() {
               </div>
               {people.find((p) => p.id === m.hostId)?.verified && <Verified short on />}
             </div>
+            {!hostDigits && !host && !m.cancelled && <p className="mt-3 text-[14px] text-muted">Vào kèo để thấy số điện thoại chủ kèo.</p>}
             {hostDigits && !host && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <a href={`tel:${hostDigits}`} className={cx(btn.ghost, "h-10 text-[14px]")}><Phone size={15} />Gọi chủ kèo</a>
@@ -275,9 +256,9 @@ function MatchView() {
 
           <div className={cx(card, "p-4")}>
             <p className="font-medium mb-3">Mời thêm người</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button className={btn.ghost} onClick={() => { navigator.clipboard?.writeText(url); toast("Đã copy link kèo"); }}><Link2 size={16} />Copy link</button>
-              <button className={btn.ghost} onClick={() => setShare(true)}><QrCode size={16} />Mã QR</button>
+            <div className="grid grid-cols-[auto_1fr] gap-2">
+              <button className={cx(btn.ghost, "whitespace-nowrap !px-2.5 text-[14px]")} onClick={() => { navigator.clipboard?.writeText(url); toast("Đã chép, giờ dán vào tin nhắn"); }}><Link2 size={16} />Chép đường dẫn</button>
+              <button className={cx(btn.ghost, "whitespace-nowrap !px-2.5 text-[14px]")} onClick={() => setShare(true)}><QrCode size={16} />Mã QR</button>
             </div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import { Copy, KeyRound, MessageCircle, Radio } from "lucide-react";
 import { DISTRICTS, LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { positionOf, type SportProfile } from "@/lib/skills";
+import { SAFETY_ALERT } from "@/lib/safety";
 import { useStore } from "@/lib/store";
 import { RequireLogin } from "@/components/app/common";
 import { Radar, Verified } from "@/components/app/players";
@@ -20,7 +21,7 @@ function Account() {
   const { act, setTrusted, setSafetyWatch } = useStore.getState();
   const toast = useToast((s) => s.show);
   const [name, setName] = useState(me.name);
-  const [areas, setAreas] = useState<string[]>(me.areas?.length ? me.areas : me.area ? [me.area] : [DISTRICTS[0].label]);
+  const [areas, setAreas] = useState<string[]>(me.areas?.length ? me.areas : me.area ? [me.area] : []);
   const [friend, setFriend] = useState(trusted ?? { name: "", phone: "" });
   const [curPass, setCurPass] = useState("");
   const [newPass, setNewPass] = useState("");
@@ -95,7 +96,7 @@ function Account() {
                 checked={!!me.showPhone}
                 onChange={async (e) => {
                   const showPhone = e.target.checked;
-                  if ((await act("save-me", { showPhone })).ok) toast(showPhone ? "Đã bật hiển thị SĐT trên hồ sơ" : "Đã ẩn SĐT trên hồ sơ");
+                  if ((await act("save-me", { showPhone })).ok) toast(showPhone ? "Đã hiện số điện thoại trên hồ sơ" : "Đã ẩn số điện thoại trên hồ sơ");
                 }}
                 className="size-5 accent-[#1e7a4a]"
               />
@@ -109,8 +110,8 @@ function Account() {
 
       <section className="rounded-card bg-night p-5 text-white" aria-labelledby="sc">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="sc" className="font-display text-[21px] font-extrabold">Hồ sơ cá nhân</h2>
-          <Link href="/tu-danh-gia/" className="inline-flex h-10 items-center rounded-[10px] bg-bib px-4 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450]">{rated.length ? "Sửa hoặc thêm môn" : "Tạo hồ sơ"}</Link>
+          <h2 id="sc" className="font-display text-[21px] font-extrabold">Hồ sơ của tôi</h2>
+          <Link href="/tu-danh-gia/" className="inline-flex h-10 items-center rounded-ctl bg-bib px-4 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450]">{rated.length ? "Sửa hoặc thêm môn" : "Tạo hồ sơ"}</Link>
         </div>
         {rated.length ? (
           <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
@@ -126,6 +127,7 @@ function Account() {
         ) : <p className="mt-2 text-white/80">Chọn trình độ, vị trí và điểm mạnh để tham gia kèo phù hợp.</p>}
       </section>
 
+      {SAFETY_ALERT && (
       <section id="nguoi-than" className={cx(card, "p-5 scroll-mt-20")} aria-labelledby="nt">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="nt" className="font-semibold flex items-center gap-2"><Radio size={17} className="text-accent" />Người thân nhận cảnh báo GPS</h2>
@@ -153,6 +155,7 @@ function Account() {
           <button className={cx(btn.primary, "self-end")}>Lưu</button>
         </form>
       </section>
+      )}
 
       {!sms && (
         <section className={cx(card, "p-5")} aria-labelledby="mk">
@@ -173,8 +176,8 @@ function Account() {
           {recovery && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-inner border border-accent/30 bg-accent-pale/50 px-3.5 py-2.5">
               <code className="num text-[18px] font-extrabold tracking-[0.12em] text-ink">{recovery}</code>
-              <button type="button" onClick={() => { navigator.clipboard?.writeText(recovery); toast("Đã copy mã khôi phục"); }} className="inline-flex h-8 items-center gap-1 rounded-ctl border border-control bg-surface px-2.5 text-[13px] font-medium hover:bg-raised">
-                <Copy size={13} />Copy
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(recovery); toast("Đã chép mã khôi phục"); }} className="inline-flex h-8 items-center gap-1 rounded-ctl border border-control bg-surface px-2.5 text-[13px] font-medium hover:bg-raised">
+                <Copy size={13} />Chép mã
               </button>
             </div>
           )}

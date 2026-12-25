@@ -3,8 +3,8 @@ import { CourtArt } from "./CourtArt";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { X } from "lucide-react";
-import { PEOPLE, sportById, type SportId } from "@/lib/data";
+import { Check, X } from "lucide-react";
+import { PEOPLE, SPORTS, sportById, type SportId } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useToast } from "@/lib/toast";
 
@@ -13,7 +13,7 @@ export { useToast };
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 /** The brand mark: a pitch with its half-way circle cut out of the top edge. */
-export function Mark({ size = 28, fg = "#0f2f23", bg = "#e5eedc" }: { size?: number; fg?: string; bg?: string }) {
+export function Mark({ size = 28, fg = "#0f2f23", bg = "#ffffff" }: { size?: number; fg?: string; bg?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <rect x="2" y="9" width="28" height="20" fill={fg} />
@@ -59,13 +59,33 @@ export function Avatar({ id, size = 32, ring }: { id: string; size?: number; rin
   );
 }
 
+/** The sport, shown by its own little court. */
 export function SportChip({ id, size = "sm" }: { id: SportId; size?: "sm" | "md" }) {
-  const s = sportById(id);
   return (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap", size === "sm" ? "h-6 pl-1 pr-2.5 text-[13px]" : "h-8 pl-1.5 pr-3 text-sm")} style={{ background: s.tint, color: s.ink }}>
-      <CourtArt sport={id} className={cx("rounded-[4px]", size === "sm" ? "h-4 w-6" : "h-5 w-8")} />
-      {s.name}
+    <span className={cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium", size === "sm" ? "text-[14px]" : "text-[16px]")}>
+      <CourtArt sport={id} className={size === "sm" ? "h-4 w-7" : "h-6 w-10"} />
+      {sportById(id).name}
     </span>
+  );
+}
+
+/** Pick a sport by its court. `all` adds a first choice for every sport. */
+export function SportPicker<T extends SportId | "all">({ value, onChange, all, done }: { value: T; onChange: (v: T) => void; all?: boolean; done?: (id: SportId) => boolean }) {
+  const rows = [...(all ? [{ id: "all" as const, name: "Tất cả" }] : []), ...SPORTS];
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-x-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
+      {rows.map((s) => {
+        const on = value === s.id;
+        return (
+          <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id as T)} className={cx("-mb-px flex shrink-0 flex-col items-start gap-1.5 whitespace-nowrap border-b-[3px] pb-2.5 pt-1 text-[15px] transition-colors", on ? "border-ink font-semibold" : "border-transparent text-muted hover:text-ink")}>
+            {s.id === "all"
+              ? <span aria-hidden="true" className="grid h-7 w-12 grid-cols-3 gap-px">{SPORTS.slice(0, 6).map((x) => <CourtArt key={x.id} sport={x.id} />)}</span>
+              : <CourtArt sport={s.id} className="h-7 w-12" />}
+            <span className="flex items-center gap-1">{s.name}{s.id !== "all" && done?.(s.id) && <Check size={15} strokeWidth={2.6} aria-label="Đã có hồ sơ" />}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -101,9 +121,9 @@ export function ScreenSkeleton() {
 
 export function Empty({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
   return (
-    <div className={cx(card, "p-8 text-center")}>
-      <p className="font-medium text-lg">{title}</p>
-      {text && <p className="text-muted mt-1 max-w-[46ch] mx-auto">{text}</p>}
+    <div className="border-y border-line py-8">
+      <p className="font-semibold text-[20px]">{title}</p>
+      {text && <p className="text-muted mt-1 max-w-[52ch]">{text}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -135,7 +155,7 @@ export function Sheet({ open, onClose, title, children, wide }: { open: boolean;
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
       className={cx(
-        "m-0 mt-auto sm:m-auto w-full max-w-none sm:max-w-lg rounded-t-[20px] sm:rounded-card bg-surface p-0 text-ink shadow-[0_12px_40px_rgba(16,35,26,.18)] backdrop:bg-ink/40 open:animate-[sheet_.28s_var(--ease-out-quint)]",
+        "m-0 mt-auto sm:m-auto w-full max-w-none sm:max-w-lg rounded-t-[10px] sm:rounded-card bg-surface p-0 text-ink shadow-[0_12px_40px_rgba(16,35,26,.18)] backdrop:bg-ink/40 open:animate-[sheet_.28s_var(--ease-out-quint)]",
         wide && "sm:max-w-2xl",
       )}
     >
@@ -154,7 +174,7 @@ export function Toaster() {
   const msg = useToast((s) => s.msg);
   return (
     <div aria-live="polite" className="fixed z-50 left-1/2 -translate-x-1/2 bottom-24 lg:bottom-8 pointer-events-none">
-      {msg && <div className="px-4 py-2.5 rounded-full bg-ink text-white text-[15px] shadow-[0_8px_24px_rgba(16,35,26,.25)] animate-[toast_.25s_var(--ease-out-quint)]">{msg}</div>}
+      {msg && <div className="px-4 py-2.5 rounded-ctl bg-ink text-white text-[15px] shadow-[0_8px_24px_rgba(16,35,26,.25)] animate-[toast_.25s_var(--ease-out-quint)]">{msg}</div>}
     </div>
   );
 }
@@ -186,7 +206,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex p-1 rounded-[12px] bg-raised border border-line">
+    <div role="radiogroup" aria-label={label} className="inline-flex p-1 rounded-card bg-raised border border-line">
       {options.map((o) => (
         <button
           key={o.value}

@@ -44,7 +44,7 @@ export function Editor({ title, onClose, onSave, children }: { title: string; on
       <form noValidate onSubmit={async (e) => { e.preventDefault(); setErr(""); setBusy(true); const r = await onSave(); setBusy(false); if (!r.ok) return setErr(r.error); toast("Đã lưu"); onClose(); }}>
         <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">{children}</div>
         {err && <p role="alert" className="mt-4 font-medium text-bad-ink">{err}</p>}
-        <div className="sticky bottom-0 -mx-5 -mb-6 mt-6 flex justify-end gap-2.5 border-t border-line bg-surface px-5 py-3"><button type="button" onClick={onClose} className={btn.ghost}>Đóng</button><button disabled={busy} className={btn.primary}>{busy ? "Đang lưu…" : "Lưu"}</button></div>
+        <div className="sticky -bottom-6 z-10 -mx-5 -mb-6 mt-6 flex justify-end gap-2.5 border-t border-line bg-surface px-5 py-3"><button type="button" onClick={onClose} className={btn.ghost}>Đóng</button><button disabled={busy} className={btn.primary}>{busy ? "Đang lưu…" : "Lưu"}</button></div>
       </form>
     </Sheet>
   );
@@ -109,13 +109,13 @@ export function Photos({ label, value, onChange, max, cover }: { label: string; 
       <p className="mb-1.5 text-[15px] font-medium">{label} <span className="num font-normal text-muted">{value.length}/{max}</span></p>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {value.map((src, i) => (
-          <li key={src} className="relative aspect-[4/3] overflow-hidden rounded-[10px] bg-raised">
+          <li key={src} className="relative aspect-[4/3] overflow-hidden rounded-ctl bg-raised">
             <img src={thumb(src)} alt="" className="size-full object-cover" />
             <button type="button" aria-label={`Bỏ ảnh ${i + 1}`} onClick={() => onChange((v) => v.filter((x) => x !== src))} className="absolute right-1 top-1 grid size-9 place-items-center rounded-full bg-night/80 text-white"><X size={16} /></button>
             {cover && (i === 0 ? <span className="absolute bottom-1 left-1 rounded-[6px] bg-night/80 px-2 py-0.5 text-[12px] text-white">Ảnh bìa</span> : <button type="button" aria-label={`Lấy ảnh ${i + 1} làm ảnh bìa`} onClick={() => onChange((v) => [src, ...v.filter((x) => x !== src)])} className="absolute left-1 top-1 grid size-9 place-items-center rounded-full bg-night/80 text-white"><Star size={16} /></button>)}
           </li>
         ))}
-        {value.length < max && <li><button type="button" disabled={busy} onClick={() => input.current?.click()} className="grid aspect-[4/3] w-full place-items-center rounded-[10px] border-[1.5px] border-dashed border-control text-[14px] text-muted hover:border-ink hover:text-ink"><span className="flex flex-col items-center gap-1"><ImagePlus size={22} />{busy ? "Đang tải…" : "Thêm ảnh"}</span></button></li>}
+        {value.length < max && <li><button type="button" disabled={busy} onClick={() => input.current?.click()} className="grid aspect-[4/3] w-full place-items-center rounded-ctl border-[1.5px] border-dashed border-control text-[14px] text-muted hover:border-ink hover:text-ink"><span className="flex flex-col items-center gap-1"><ImagePlus size={22} />{busy ? "Đang tải…" : "Thêm ảnh"}</span></button></li>}
       </ul>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       {err && <p role="alert" className="mt-2 text-bad-ink">{err}</p>}

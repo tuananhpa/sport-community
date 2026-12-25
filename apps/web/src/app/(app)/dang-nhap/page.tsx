@@ -3,7 +3,7 @@ import Script from "next/script";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { CalendarCheck, Check, Copy, KeyRound, MapPin, UserSearch } from "lucide-react";
+import { Check, Copy, KeyRound } from "lucide-react";
 import { extractSportParam } from "@/lib/flow";
 import { sendCode, verifyCode } from "@/lib/otp";
 import { carrierOf, formatPhone, looksFake, maskPhone, normalizePhone } from "@/lib/phone";
@@ -29,8 +29,11 @@ function profileHref(next: string) {
   return q ? `${PROFILE}?${q}` : PROFILE;
 }
 
+/** Where the form is. Signing in fills `me` at once, so the page must hold the form until the code has been read. */
+type Stage = "form" | "sending" | "code";
+
 /** Phone and password: sign in, register, or self-service password reset with recovery code. */
-function Password() {
+function Password({ onStage }: { onStage: (s: Stage) => void }) {
   const router = useRouter();
   const next = useNext();
   const params = useSearchParams();
@@ -61,14 +64,16 @@ function Password() {
     if (pass.length < 8) return setErr("Mật khẩu cần từ 8 ký tự.");
     setErr("");
     setBusy(true);
+    onStage("sending");
     const r =
       mode === "reset"
         ? await act("reset-password", { phone: clean, code, pass }, true)
         : await act(mode === "up" ? "register" : "login", { phone: clean, name: name.trim(), pass }, true);
-    setBusy(false);
-    if (!r.ok) { if (r.code === "taken") setMode("in"); return setErr(r.error); }
+    if (!r.ok) { setBusy(false); onStage("form"); if (r.code === "taken") setMode("in"); return setErr(r.error); }
     if (r.recoveryCode) {
+      setBusy(false);
       setIssued(r.recoveryCode);
+      onStage("code");
       return;
     }
     finishRoute();
@@ -77,25 +82,22 @@ function Password() {
   if (issued) {
     return (
       <div className="space-y-4">
-        <div className="rounded-[14px] border border-accent/25 bg-accent-pale/60 p-4">
-          <p className="flex items-center gap-2 text-[15px] font-semibold text-accent">
-            <KeyRound size={17} />Lưu mã khôi phục mật khẩu
+        <div className="rounded-card border border-accent/25 bg-accent-pale/60 p-4">
+          <p className="flex items-start gap-2 text-[16px] leading-relaxed">
+            <KeyRound size={18} className="mt-1 shrink-0 text-accent" />Quên mật khẩu thì dùng mã này để đặt lại. Chụp màn hình hoặc chép ra giấy, vì mã chỉ hiện một lần.
           </p>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-muted">
-            Lưu lại mã 8 ký tự này để tự đặt lại mật khẩu bất cứ lúc nào nếu quên (bạn cũng có thể tạo lại mã mới trong mục Tài khoản).
-          </p>
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3.5 py-2.5">
             <code className="num text-[20px] font-extrabold tracking-[0.12em] text-ink">{issued}</code>
             <button
               type="button"
-              onClick={() => { navigator.clipboard?.writeText(issued); setCopied(true); }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-control px-3 text-[13px] font-medium hover:bg-raised"
+              onClick={() => { navigator.clipboard?.writeText(issued).then(() => setCopied(true), () => {}); }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-ctl border border-control px-3 text-[13px] font-medium hover:bg-raised"
             >
-              {copied ? <><Check size={14} className="text-accent" />Đã copy</> : <><Copy size={14} />Copy mã</>}
+              {copied ? <><Check size={14} className="text-accent" />Đã chép</> : <><Copy size={14} />Chép mã</>}
             </button>
           </div>
         </div>
-        <button type="button" onClick={finishRoute} className={cx(btn.primary, "h-12 w-full")}>Tiếp tục vào ứng dụng</button>
+        <button type="button" onClick={finishRoute} className={cx(btn.primary, "h-12 w-full")}>Tôi đã lưu mã, tiếp tục</button>
       </div>
     );
   }
@@ -113,7 +115,7 @@ function Password() {
       <div>
         <label htmlFor="phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại</label>
         <input id="phone" inputMode="tel" autoComplete="username" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-12 text-[18px]")} />
-        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Người chơi khác không thấy số này.</p>}
+        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Chỉ người vào kèo bạn mở và chủ sân bạn đặt mới thấy số này.</p>}
       </div>
       {mode === "up" && (
         <div>
@@ -231,7 +233,7 @@ function Sms() {
                 <input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} disabled={locked} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setOtp(v); if (v) setErr(""); if (v.length === 6) check(v); }} className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0" aria-describedby="otp-note" aria-invalid={!!err} />
                 <div aria-hidden="true" className="group grid grid-cols-6 gap-2">
                   {Array.from({ length: 6 }, (_, i) => (
-                    <span key={i} className={cx("num grid h-14 place-items-center rounded-[10px] border-2 font-display text-[24px] font-extrabold transition-colors", err ? "border-bad-ink/50" : i === otp.length ? "border-ink" : otp[i] ? "border-control" : "border-line", locked && "opacity-50")}>{otp[i]}</span>
+                    <span key={i} className={cx("num grid h-14 place-items-center rounded-ctl border-2 font-display text-[24px] font-extrabold transition-colors", err ? "border-bad-ink/50" : i === otp.length ? "border-ink" : otp[i] ? "border-control" : "border-line", locked && "opacity-50")}>{otp[i]}</span>
                   ))}
                 </div>
               </div>
@@ -244,7 +246,7 @@ function Sms() {
           )}
           {step === "name" && clean && (
             <form onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return setErr("Nhập tên hiển thị, ít nhất 2 ký tự."); enter(name.trim()); }}>
-              <p className="mb-4 rounded-[10px] bg-accent-pale px-3 py-2.5 text-[15px] font-medium text-accent">Đã xác thực {formatPhone(clean)}</p>
+              <p className="mb-4 rounded-ctl bg-accent-pale px-3 py-2.5 text-[15px] font-medium text-accent">Đã xác thực {formatPhone(clean)}</p>
               <label htmlFor="name" className="mb-1.5 block text-[15px] font-medium">Tên mọi người gọi bạn</label>
               <input id="name" autoFocus autoComplete="nickname" placeholder="Ví dụ: Minh Anh" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} className={cx(field, "h-12")} />
               {err && <p role="alert" className="mt-1.5 text-[14px] text-bad-ink">{err}</p>}
@@ -256,18 +258,19 @@ function Sms() {
 }
 
 const AFTER = [
-  { icon: UserSearch, title: "Tạo hồ sơ cá nhân", text: "Chọn môn, trình độ, vị trí và vài điểm mạnh (mất 30 giây)." },
-  { icon: MapPin, title: "Tìm sân hoặc vào kèo ngay", text: "Đi thẳng tới danh sách sân gần bạn hoặc kèo đang thiếu người." },
-  { icon: CalendarCheck, title: "Nhận lời mời & ra sân", text: "Chủ kèo thấy hồ sơ sẽ mời đúng vị trí, vào kèo là có nhóm chat." },
+  { title: "Tạo hồ sơ của tôi", text: "Chọn môn, trình độ, vị trí và vài điểm mạnh." },
+  { title: "Tìm sân hoặc tìm kèo", text: "Xem sân gần bạn, hoặc vào kèo đang thiếu người." },
+  { title: "Ra sân", text: "Vào kèo là có nhóm chat để hẹn nhau. Chủ kèo xem hồ sơ rồi cũng có thể mời bạn." },
 ];
 
 function Login() {
   const next = useNext();
   const me = useStore((s) => s.me);
   const sms = useStore((s) => s.sms);
+  const [stage, setStage] = useState<Stage>("form");
   const wantVenue = next.startsWith("/san");
   const wantMatch = next.startsWith("/keo");
-  if (me && !me.mustVerify) {
+  if (me && !me.mustVerify && stage === "form") {
     const hasProfile = Object.keys(me.skills).length > 0;
     return (
       <div className={cx(card, "max-w-[480px] p-6")}>
@@ -275,7 +278,7 @@ function Login() {
         <p className="mt-1 text-muted">{me.name} · {formatPhone(me.phone)}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {!hasProfile ? (
-            <Link href={profileHref(next)} className={btn.primary}>Tạo hồ sơ cá nhân</Link>
+            <Link href={profileHref(next)} className={btn.primary}>Tạo hồ sơ của tôi</Link>
           ) : (
             <>
               <Link href={next || "/keo/"} className={btn.primary}>{wantVenue ? "Tìm sân ngay" : "Tìm kèo ngay"}</Link>
@@ -287,18 +290,21 @@ function Login() {
       </div>
     );
   }
-  const heading = me?.mustVerify ? "Xác thực số điện thoại" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
+  const heading = stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
   return (
     <div className="mx-auto grid max-w-[940px] gap-6 pt-2 lg:grid-cols-[440px_1fr] lg:gap-14">
       <div>
         <h1 className="font-display text-[30px] font-extrabold leading-[1.1] sm:text-[36px]">{heading}</h1>
-        <div className={cx(card, "mt-5 p-5")}>{sms ? <Sms /> : <Password />}</div>
+        <div className={cx(card, "mt-5 p-5")}>{sms ? <Sms /> : <Password onStage={setStage} />}</div>
       </div>
-      <aside className="self-start rounded-[20px] bg-night p-6 text-white lg:mt-[76px]">
-        <h2 className="font-display text-[22px] font-extrabold leading-tight">Đăng nhập xong đi tiếp thế nào?</h2>
-        <ol className="mt-5 space-y-5">
-          {AFTER.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3.5"><span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-bib text-[#2a0d00]"><Icon size={22} /></span><span><b className="block font-semibold">{title}</b><span className="text-[15px] text-white/80">{text}</span></span></li>
+      <aside className="lg:mt-[76px]">
+        <h2 className="text-[20px] font-semibold">Đăng nhập xong thì làm gì?</h2>
+        <ol className="mt-3 border-t border-line">
+          {AFTER.map(({ title, text }, i) => (
+            <li key={title} className="flex gap-4 border-b border-line py-4">
+              <span className="num w-7 shrink-0 font-display text-[24px] font-extrabold leading-none text-bib-ink">{i + 1}</span>
+              <span><b className="block text-[17px] font-semibold leading-tight">{title}</b><span className="mt-1 block text-[16px] text-muted">{text}</span></span>
+            </li>
           ))}
         </ol>
       </aside>

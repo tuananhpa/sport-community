@@ -3,7 +3,8 @@
  * Site (the Durable Object) only moves requests in and out; the rules live in SiteDb, which the tests run on plain SQLite.
  */
 import { cleanAnswers, assess } from "../src/lib/assess";
-import { LEVELS, SPORTS, VENUES, sportById, type Person, type SportId, type Venue } from "../src/lib/data";
+import { LEVELS, SECOND_BATCH, SPORTS, VENUES, sportById, type Person, type SportId, type Venue } from "../src/lib/data";
+import { bookableCourts, cleanAddress, cleanDescription } from "../src/lib/venue";
 import { FEATURES } from "../src/lib/features";
 import { rsvp, type Member } from "../src/lib/match";
 import { looksFake, normalizePhone } from "../src/lib/phone";
@@ -28,6 +29,10 @@ export const MAX_IMAGE = 1_500_000;
 const str = (x: unknown, max: number) => String(x ?? "").replace(/[\u0000-\u0009\u000b-\u001f]/g, " ").trim().slice(0, max);
 const int = (x: unknown, lo: number, hi: number, or = lo) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
 const uid = (p: string) => `${p}-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+/** A signed-in person's thread is their public id, so a visitor may only name a thread that was made for a visitor. */
+const guestThread = (x: unknown) => { const t = str(x, 60); return /^sup-[0-9a-f]{16}$/.test(t) ? t : ""; };
+/** Short fingerprint: the same text always gives the same tag. */
+const tagOf = (s: string) => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i); a = Math.imul(a ^ k, 0x01000193); b = (Math.imul(b, 33) + k) | 0; } return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
 const code = () => "SC" + crypto.randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase();
 const hue = (id: string) => { let x = 7; for (const c of id) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; };
 const isSport = (x: unknown): x is SportId => SPORTS.some((s) => s.id === x);
@@ -50,7 +55,15 @@ const photos = (x: unknown, max: number) => (Array.isArray(x) ? x.map(photo).fil
 type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string };
 type User = { id: string; phone: string; salt: string; hash: string; name: string; area: string; role: Role; verified: "sms" | "admin" | null; banned: number; open: number; data: string; created: number; seen: number };
 type Op = Record<string, unknown> & { op: string };
-export type Call = Op & { token?: string; sms?: boolean; look?: string; thread?: string; rev?: number; as?: string };
+export type Call = Op & { token?: string; sms?: boolean; look?: string; thread?: string; rev?: number; as?: string; venueTag?: string };
+
+/** Shops that sell gear and have no court: their own photos show shelves and rackets. */
+const NOT_VENUES = ["smithson-pickleball-ha-noi-8515", "bissport-phu-nhuan-pickleball-cau-long-bong-ban-hcm-7436", "hung-anh-bong-ban-ha-noi-1998", "bong-ban-duy-hung-ha-noi-2852"];
+/** Listed under the wrong sport or province, or with a garbled address. */
+const WRONG_FIELDS = ["hv-pickleball-club-dong-nai-4102", "san-tennis-mega-ruby-khang-dien-dong-nai-5869", "clb-bong-ban-156-lac-trung-156-table-tennis-pingpo-ha-noi-6926", "san-pickleball-dai-hoc-the-duc-the-thao-tp-hcm-dong-nai-9292"];
+
+/** The same facilities were written on every venue of a sport, whatever the place has. */
+const FILLED_IN = ["Trong nhà|Thảm sân|Gửi xe máy|Nước uống", "Sân chuẩn|Đèn tối|Gửi xe máy|Nước uống", "Cỏ nhân tạo|Đèn tối|Gửi xe máy|Nước uống", "Đèn tối|Gửi xe máy|Nước uống", "Trong nhà|Bàn thi đấu|Gửi xe máy", "Rổ chuẩn|Đèn tối|Gửi xe máy", "Lưới chuẩn|Gửi xe máy|Nước uống"];
 
 export class SiteDb {
   private burst = new Map<string, number[]>();
@@ -102,6 +115,43 @@ export class SiteDb {
         }
       }
       this.sql.exec("INSERT OR REPLACE INTO settings VALUES('seeded_vn_v7','1')");
+    }
+    // Corrects rows in place instead of writing them again, so prices and photos added in the admin page stay.
+    if (!this.one("SELECT 1 x FROM settings WHERE k='venue_fix_1'")) {
+      for (const slug of NOT_VENUES) this.sql.exec("DELETE FROM venues WHERE slug=? AND owner=''", slug);
+      for (const r of this.all<{ slug: string; data: string }>("SELECT slug, data FROM venues WHERE owner=''")) {
+        const v = JSON.parse(r.data) as Venue;
+        const right = WRONG_FIELDS.includes(r.slug) ? VENUES.find((x) => x.slug === r.slug) : undefined;
+        const next = {
+          ...v, address: cleanAddress(v.address, v.name), district: cleanAddress(v.district), description: cleanDescription(v.description),
+          ...(right ? { sport: right.sport, address: right.address, district: right.district, description: right.description, amenities: right.amenities } : {}),
+        };
+        this.sql.exec("UPDATE venues SET data=? WHERE slug=?", JSON.stringify(next), r.slug);
+      }
+      this.sql.exec("INSERT INTO settings VALUES('venue_fix_1','1')");
+    }
+    // Adds the venues found since, and empties what was only ever filled in: "2 sân", "Đèn tối". 06:00 to 22:00 stood for every venue whose hours were not read, also those open all day.
+    if (!this.one("SELECT 1 x FROM settings WHERE k='venue_add_2'")) {
+      // Closed for good, says its map listing.
+      this.sql.exec("DELETE FROM venues WHERE slug='san-tennis-hoi-lien-hiep-phu-nu-ha-noi-so-7-ton-th-ha-noi-3642' AND owner=''");
+      const known = new Map(VENUES.map((v) => [v.slug, v]));
+      for (const r of this.all<{ slug: string; data: string }>("SELECT slug, data FROM venues WHERE owner=''")) {
+        const v = JSON.parse(r.data) as Venue;
+        const now = known.get(r.slug);
+        if (!now || v.rules.length) continue;
+        const guessed = v.courts.length === 2 && v.courts.every((k, i) => k.id === `${v.slug.slice(0, 14)}-${i + 1}` && k.name === `Sân ${i + 1}`);
+        const next = {
+          ...v,
+          ...(guessed ? { courts: [] } : {}),
+          ...(FILLED_IN.includes(v.amenities.join("|")) ? { amenities: [] } : {}),
+          // Photos that did not show the court were taken out; a set someone else changed is left alone.
+          ...(now.photos.every((p) => v.photos.includes(p)) ? { photos: now.photos } : {}),
+          ...(v.open === 360 && v.close === 1320 ? { open: now.open, close: now.close, ...(now.noHours ? { noHours: true } : {}) } : {}),
+        };
+        this.sql.exec("UPDATE venues SET data=? WHERE slug=?", JSON.stringify(next), r.slug);
+      }
+      for (const v of VENUES) if (SECOND_BATCH.has(v.slug) && !this.one("SELECT 1 x FROM venues WHERE slug=?", v.slug)) this.putVenue({ ...v, sample: true, status: "published" });
+      this.sql.exec("INSERT INTO settings VALUES('venue_add_2','1')");
     }
   }
 
@@ -199,7 +249,7 @@ export class SiteDb {
     if (o.recoveryCode) dataObj.recoveryHash = await sha(`${salt}:${this.cleanRecovery(o.recoveryCode)}`);
     // Checked again after the wait above: two sign-ups with one number must not both pass.
     if (this.one("SELECT 1 x FROM users WHERE phone=?", o.phone)) throw new Fail("Số này đã có tài khoản. Bạn đăng nhập nhé.", "taken", 409);
-    this.sql.exec("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,0,1,?,?,?)", id, o.phone, salt, hash, o.name, o.area ?? "Quận 3", o.role ?? "player", o.verified ?? null, JSON.stringify(dataObj), this.now(), this.now());
+    this.sql.exec("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,0,1,?,?,?)", id, o.phone, salt, hash, o.name, o.area ?? "", o.role ?? "player", o.verified ?? null, JSON.stringify(dataObj), this.now(), this.now());
     return id;
   }
 
@@ -233,8 +283,11 @@ export class SiteDb {
     const matches = this.all("SELECT data FROM matches WHERE id=? OR (date>=? AND vis='public') OR (date>=? AND (host=? OR data LIKE ?)) OR (date>=? AND id IN (SELECT match_id FROM invites WHERE to_id=?)) ORDER BY date LIMIT 400", look ?? "", this.today(), this.today(-60), me || "-", has, this.today(), me)
       .map((r) => JSON.parse(r.data as string) as Match);
     for (const m of matches) {
-      const h = this.user(m.hostId);
-      if (h?.phone) m.hostPhone = h.phone;
+      // Only the host and people who are in the game get the number.
+      if (me && (m.hostId === me || m.members.some((x) => x.userId === me && x.status === "going"))) {
+        const h = this.user(m.hostId);
+        if (h?.phone) m.hostPhone = h.phone;
+      }
       if (me && m.hostId === me) m.invited = this.all("SELECT to_id, pos, status FROM invites WHERE match_id=?", m.id).map((i) => ({ userId: i.to_id as string, pos: (i.pos as string) || undefined, status: i.status as InviteStatus }));
     }
     const chats = this.all("SELECT * FROM chats WHERE members LIKE ? OR (id=? AND match_id='') ORDER BY at DESC LIMIT 60", has, look ?? "").map((r) => this.toChat(r));
@@ -252,7 +305,7 @@ export class SiteDb {
     const people = new Map(listed.map((x) => [x.id, this.person(x, true)]));
     const named = new Set([...matches.flatMap((m) => [m.hostId, ...m.members.map((x) => x.userId), ...(m.invited ?? []).map((x) => x.userId)]), ...chats.flatMap((c) => c.memberIds), ...messages.map((m) => m.userId), ...invites.map((i) => i.fromId)]);
     for (const id of named) if (!people.has(id) && id !== me) { const x = this.user(id); if (x) people.set(id, this.person(x, false)); }
-    const supThread = u ? u.id : str(thread, 60);
+    const supThread = u ? u.id : guestThread(thread);
     const support: SupportMessage[] = supThread
       ? this.all("SELECT id, sender, text, at FROM support_msgs WHERE thread=? ORDER BY at ASC LIMIT 100", supThread).map((r) => ({ id: r.id as string, sender: r.sender === "admin" ? "admin" : "user", text: r.text as string, at: r.at as number }))
       : [];
@@ -329,7 +382,7 @@ export class SiteDb {
       if (name.length < 2 || reach.length < 6) throw new Fail("Nhập tên và số điện thoại, Zalo hoặc email để admin trả lời.");
       if (text.length < 2) throw new Fail("Nhập nội dung tin nhắn.");
       const id = uid("c");
-      const th = uOpt ? uOpt.id : str(c.thread, 60) || uid("sup");
+      const th = uOpt ? uOpt.id : guestThread(c.thread) || uid("sup");
       this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", id, c.op, name, reach, text, this.now());
       if (c.op === "contact") {
         this.sql.exec("INSERT INTO support_msgs VALUES(?,?,?,?,?,?,?,?)", uid("sm"), th, uOpt?.id ?? "", name, reach, "user", text, this.now());
@@ -433,7 +486,7 @@ export class SiteDb {
             throw new Fail("Chỉ được tự hủy trước giờ chơi 1 tiếng. Hãy báo chủ kèo để xin rời.", "too_late", 400);
           }
         }
-        if (want === "going") play();
+        if (want === "going") { play(); this.notOver(m); }
         const status = this.join(m, u, want, str(c.pos, 20) || undefined);
         if (changing) {
           const day = this.today();
@@ -497,8 +550,7 @@ export class SiteDb {
         const mapLink = hasCoord ? ` https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}` : "";
         this.limit(`safety:${u.id}`, 3, 60 * MIN);
         const alertText = `[CANH BAO AN TOAN] ${u.name} (${u.phone}) tai ${venueName}: ${reason}.${mapLink}`;
-        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, u.phone, `Cảnh báo GPS gửi tới ${trustedName} (${phone}): ${alertText}`, this.now());
-        this.notify(u.id, `Đã phát cảnh báo GPS bất thường tới ${trustedName}`, c.matchId ? `/keo/xem/?id=${str(c.matchId, 40)}` : "/tai-khoan/");
+        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, u.phone, `Cảnh báo GPS cho ${trustedName} (${phone}): ${alertText}`, this.now());
         return { phone, alertText };
       }
       case "invite": {
@@ -525,6 +577,7 @@ export class SiteDb {
           return { status: "declined" };
         }
         play();
+        this.notOver(m);
         return { status: this.join(m, u, "going", (i.pos as string) || undefined) };
       }
 
@@ -533,7 +586,7 @@ export class SiteDb {
         if (name.length < 2) throw new Fail("Nhập tên nhóm.");
         const g = uid("g");
         this.sql.exec("INSERT INTO chats VALUES(?,?,'',?,?,?)", g, name, u.id, JSON.stringify([u.id]), this.now());
-        this.system(g, `${u.name} đã tạo nhóm. Gửi link để mời bạn bè.`);
+        this.system(g, `${u.name} đã tạo nhóm. Bấm Mời để rủ bạn bè.`);
         return { id: g };
       }
       case "join-chat": {
@@ -623,7 +676,10 @@ export class SiteDb {
         this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, u.phone, `Báo cáo ${who?.name ?? "người chơi"} (${who?.phone ?? "?"}): ${str(c.reason, 300)}. Kèo ${str(c.matchId, 40)}`, this.now());
         return {};
       }
-      case "read": this.sql.exec("UPDATE notices SET read=1 WHERE user=?", u.id); return {};
+      case "read":
+        if (typeof c.id === "string") this.sql.exec("UPDATE notices SET read=1 WHERE user=? AND id=?", u.id, c.id);
+        else this.sql.exec("UPDATE notices SET read=1 WHERE user=?", u.id);
+        return {};
     }
     throw new Fail("Không có việc này.", "op", 404);
   }
@@ -632,6 +688,10 @@ export class SiteDb {
     const g = this.chat(id);
     if (!g?.memberIds.includes(user)) throw new Fail("Bạn chưa ở trong nhóm này.", "forbidden", 403);
     return g;
+  }
+
+  private notOver(m: Match) {
+    if (this.kickoffMs(m) + m.duration * MIN <= this.now()) throw new Fail("Kèo này đã chơi xong.", "gone", 404);
   }
 
   private join(m: Match, u: User, want: "going" | "declined", pos?: string) {
@@ -666,7 +726,7 @@ export class SiteDb {
     const m = this.cleanMatch(c, host.id);
     this.sql.exec("INSERT INTO chats VALUES(?,?,?,?,?,?)", m.chatId, "", m.id, host.id, JSON.stringify([host.id]), this.now());
     this.putMatch(m);
-    this.system(m.chatId, "Nhóm của kèo đã được tạo. Chia sẻ link hoặc gửi lời mời để đủ người.");
+    this.system(m.chatId, "Nhóm của kèo đã được tạo. Mời thêm người cho đủ nhé.");
     return m.id;
   }
 
@@ -678,7 +738,7 @@ export class SiteDb {
   /** `u`: the player asking. Null when the owner or the admin writes it in themselves. */
   private book(v: Venue, c: Record<string, unknown>, u: User | null) {
     const owner = !u;
-    const court = v.courts.find((x) => x.id === c.courtId);
+    const court = bookableCourts(v).find((x) => x.id === c.courtId);
     const start = int(c.start, 0, 1440), slots = int(c.slots, 1, 48), date = String(c.date ?? "");
     if (!court || start % 30 || !/^\d{4}-\d\d-\d\d$/.test(date) || date < this.today() || date > this.today(60)) throw new Fail("Ngày giờ chưa đúng, chọn lại nhé.");
     if (!owner && date === this.today() && start <= this.minutes()) throw new Fail("Giờ này đã qua, chọn giờ khác nhé.");
@@ -732,8 +792,8 @@ export class SiteDb {
     return {
       slug, name, sport: x.sport, district, address, lat: here ? lat : 10.7835, lng: here ? lng : 106.6868, ...(x.byAddress || !here ? { byAddress: true } : {}),
       photos: pics, description: str(x.description, 1500), amenities: (Array.isArray(x.amenities) ? x.amenities : []).map((a) => str(a, 40)).filter(Boolean).slice(0, 20), open, close,
-      phone: str(x.phone, 30), ...(str(x.zalo, 30) ? { zalo: str(x.zalo, 30) } : {}), ownerId: str(x.ownerId, 40), holdMinutes: int(x.holdMinutes, 5, 120, 10), depositPercent: int(x.depositPercent, 0, 100), cancelPolicy: str(x.cancelPolicy, 500),
-      courts: courts.length ? courts : [{ id: `${slug}-1`, name: "Sân 1" }], rules, ...(boards.length ? { priceBoards: boards } : {}),
+      phone: str(x.phone, 30), ...(str(x.zalo, 30) ? { zalo: str(x.zalo, 30) } : {}), ownerId: str(x.ownerId, 40), holdMinutes: int(x.holdMinutes, 5, 120, 10), depositPercent: int(x.depositPercent, 0, 100), cancelPolicy: str(x.cancelPolicy, 500), ...(x.noHours ? { noHours: true } : {}),
+      courts: courts.length || !rules.length ? courts : bookableCourts({ slug, courts }), rules, ...(boards.length ? { priceBoards: boards } : {}),
       status: x.status === "pending_review" || x.status === "hidden" ? x.status : "published", ...(x.sample ? { sample: true } : {}),
     };
   }
@@ -811,7 +871,12 @@ export class SiteDb {
         return { id };
       }
       case "del-user": this.dropUser(id); return {};
-      case "drop-user-skills": this.sql.exec("UPDATE users SET data='{}' WHERE id=?", id); return {};
+      case "drop-user-skills": {
+        // Only the profile goes: areas and the recovery code live in the same column.
+        const u = this.user(id);
+        if (u) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(u), skills: {} }), id);
+        return {};
+      }
       case "put-skills": {
         const u = this.user(id);
         if (!u || !isSport(d.sport)) throw new Fail("Người dùng không còn.", "gone", 404);
@@ -845,7 +910,7 @@ export class SiteDb {
         const b = this.booking(id);
         if (!b) throw new Fail("Lượt đặt không còn.", "gone", 404);
         const v = this.venue(b.venueSlug);
-        const court = d.courtId === undefined ? b.courtId : v?.courts.find((x) => x.id === d.courtId)?.id;
+        const court = d.courtId === undefined ? b.courtId : (v && bookableCourts(v).find((x) => x.id === d.courtId)?.id);
         const date = str(d.date ?? b.date, 10), start = int(d.start ?? b.start, 0, 1410), slots = int(d.slots ?? b.slots, 1, 48);
         const moved = court !== b.courtId || date !== b.date || start !== b.start || slots !== b.slots;
         if (moved) {
@@ -927,7 +992,10 @@ export class Site {
       if (c.op !== "sync") this.db.rev++;
       const u = await this.db.who(out.token === undefined ? c.token : (out.token ?? undefined));
       if (c.op === "sync" && c.rev === this.db.rev && (c.as ?? "") === (u?.id ?? "")) return json({ same: true });
-      return json({ ...out, rev: this.db.rev, snap: this.db.snapshot(u, !!c.sms, c.look, c.thread) });
+      // The venue list is most of the answer and rarely changes, so a browser that already has it does not get it again.
+      const { venues, ...rest } = this.db.snapshot(u, !!c.sms, c.look, c.thread);
+      const venueTag = tagOf(JSON.stringify(venues));
+      return json({ ...out, rev: this.db.rev, venueTag, snap: c.venueTag === venueTag ? rest : { ...rest, venues } });
     } catch (e) {
       if (e instanceof Fail) return json({ error: e.message, code: e.code }, e.status);
       console.error(JSON.stringify({ at: "site.error", kind: e instanceof Error ? e.message : "unknown" }));

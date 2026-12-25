@@ -55,7 +55,7 @@ export default function Terms() {
         {
           h: "7. An toàn và giới hạn trách nhiệm",
           p: [
-            "Tính năng theo dõi định vị an toàn là công cụ hỗ trợ thêm dựa trên tín hiệu thiết bị và mạng di động; trong tình huống khẩn cấp, hãy gọi trực tiếp 113 hoặc cơ quan chức năng.",
+            "Trong tình huống khẩn cấp, hãy gọi trực tiếp 113 hoặc cơ quan chức năng.",
             "Sport Community là nền tảng kết nối, không chịu trách nhiệm trực tiếp đối với chấn thương thể thao, mất mát tài sản cá nhân tại sân hay các giao dịch chuyển tiền riêng giữa các bên.",
           ],
         },

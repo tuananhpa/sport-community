@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "motion/react";
 import { DISTRICTS, SPORTS, sportById, type SportId } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { cx } from "@/components/ui";
-import { EASE, Reveal, siteBtn } from "./chrome";
+import { siteBtn } from "./chrome";
 
 const GAINS = [
   { t: "Khách tìm thấy sân", d: "Sân hiện trên bản đồ và danh sách cho người chơi quanh khu vực, kèm ảnh, giờ mở cửa và số Zalo." },
@@ -46,11 +44,11 @@ function LeadForm() {
     setSent(true);
   };
 
-  const input = "mt-1.5 h-12 w-full rounded-[8px] border border-control bg-white px-3 text-[16px] text-ink outline-none focus:border-ink";
+  const input = "mt-1.5 h-12 w-full rounded-ctl border border-control bg-white px-3 text-[16px] text-ink outline-none focus:border-ink";
 
   if (sent)
     return (
-      <div role="status" className="rounded-[20px] bg-white p-7 text-ink md:w-[480px]">
+      <div role="status" className="rounded-card bg-white p-7 text-ink md:w-[480px]">
         <p className="text-[22px] font-semibold">Đã nhận thông tin {f.name}.</p>
         <p className="mt-2 text-[16px] text-muted">Admin sẽ gọi lại số {f.phone}. Trong lúc chờ, bạn có thể đăng nhập và tự đăng sân luôn.</p>
         <Link href="/quan-ly/san/moi/" className={`${siteBtn} mt-6 bg-ink text-white hover:bg-night-2`}>Bắt đầu đăng sân</Link>
@@ -58,7 +56,7 @@ function LeadForm() {
     );
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-[20px] bg-white p-6 text-ink md:w-[480px] md:p-7">
+    <form onSubmit={submit} noValidate className="rounded-card bg-white p-6 text-ink md:w-[480px] md:p-7">
       <p className="text-[20px] font-semibold">Đăng ký đưa sân lên</p>
       <label className="mt-5 block text-[14px] font-medium" htmlFor="l-name">Tên sân</label>
       <input id="l-name" value={f.name} onChange={set("name")} placeholder="Sân cầu lông Ánh Sáng" className={input} />
@@ -96,13 +94,13 @@ function LeadForm() {
 export function OwnerPage() {
   return (
     <>
-      <section className="mx-auto grid max-w-[1440px] gap-10 px-5 pb-16 pt-12 md:grid-cols-12 md:px-10 md:pb-24 md:pt-20">
+      <section className="mx-auto grid max-w-[1360px] gap-10 px-5 pb-16 pt-12 md:grid-cols-12 md:px-10 xl:px-0 md:pb-24 md:pt-20">
         <div className="md:col-span-6">
-          <motion.h1 data-reveal initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE }} className="text-[clamp(44px,10vw,56px)] font-semibold leading-[1] tracking-[-0.03em] md:text-[clamp(56px,5.6vw,88px)]">
+          <h1 className="text-[clamp(40px,11vw,56px)] leading-[1.02] md:text-[clamp(52px,5.4vw,84px)]">
             Lấp giờ trống,
             <br />
             khỏi trực máy
-          </motion.h1>
+          </h1>
           <p className="mt-8 max-w-[42ch] text-[18px]">
             Đăng sân với ảnh thật, giờ mở cửa và số Zalo. Người chơi tự tìm thấy, tự hỏi và tự rủ thêm người. Đăng sân miễn phí.
           </p>
@@ -111,55 +109,40 @@ export function OwnerPage() {
             <Link href="/quan-ly/san/moi/" className="text-[16px] font-medium underline decoration-2 underline-offset-[6px]">Tôi đã có tài khoản</Link>
           </div>
         </div>
-        <motion.div
-          data-reveal
-          initial={{ clipPath: "inset(0 0 0 100%)" }}
-          animate={{ clipPath: "inset(0 0 0 0%)" }}
-          transition={{ duration: 1.1, delay: 0.2, ease: EASE }}
-          className="notch relative aspect-[4/3] overflow-hidden bg-night [--notch-x:30%] [--notch:120px] md:col-span-6 md:[--notch:180px]"
-        >
-          <img src="/assets/evening-of-trung-kinh-ha-football-ground.jpg" alt="Sân bóng Trung Kính Hạ, Hà Nội, lúc chiều tối" width={1600} height={1200} className="h-full w-full object-cover" />
-        </motion.div>
+        <img src="/assets/evening-of-trung-kinh-ha-football-ground.jpg" alt="Sân bóng Trung Kính Hạ, Hà Nội, lúc chiều tối" width={1600} height={1200} className="aspect-[4/3] w-full rounded-card bg-line object-cover md:col-span-6" />
       </section>
 
-      <section aria-labelledby="loi-ich" className="bg-night text-chalk">
-        <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:grid-cols-12 md:px-10 md:py-28">
-          <h2 id="loi-ich" className="text-[9vw] font-semibold leading-[1] tracking-[-0.03em] md:col-span-4 md:text-[clamp(36px,4vw,60px)]">
-            Chủ sân
-            <br />
-            được gì
-          </h2>
-          <ul className="grid gap-x-10 gap-y-12 md:col-span-8 md:grid-cols-2">
-            {GAINS.map((g, i) => (
-              <Reveal as="li" key={g.t} delay={i * 0.07}>
-                <p className="flex items-center gap-3 text-[24px] font-semibold tracking-[-0.01em]">
-                  <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><path d="M0 4h5.2a5.8 5.8 0 0 0 11.6 0H22v12H0z" fill="#a9c4a0" /></svg>
-                  {g.t}
-                </p>
-                <p className="mt-3 max-w-[44ch] text-[17px] text-[#c4d4c0]">{g.d}</p>
-              </Reveal>
-            ))}
-          </ul>
-        </div>
+      <section aria-labelledby="loi-ich" className="mx-auto max-w-[1360px] px-5 pb-16 md:grid md:grid-cols-12 md:gap-8 md:px-10 md:pb-24 xl:px-0">
+        <h2 id="loi-ich" className="text-[clamp(28px,7.6vw,36px)] leading-[1.08] md:col-span-4 md:text-[42px]">Chủ sân được gì</h2>
+        <dl className="mt-6 md:col-span-8 md:mt-0">
+          {GAINS.map((g) => (
+            <div key={g.t} className="border-b border-night/20 py-4 first:border-t md:grid md:grid-cols-[220px_1fr] md:gap-6 md:py-5">
+              <dt className="text-[19px] font-semibold">{g.t}</dt>
+              <dd className="mt-1 max-w-[52ch] text-[17px] text-moss md:mt-0">{g.d}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
-      <section aria-labelledby="ba-buoc" className="mx-auto max-w-[1440px] px-5 py-20 md:px-10 md:py-28">
-        <h2 id="ba-buoc" className="text-[9vw] font-semibold leading-[1] tracking-[-0.03em] md:text-[clamp(36px,4vw,60px)]">Ba bước lên sân</h2>
-        <ol className="mt-12 grid gap-2 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 0.09} className={cx("min-h-[280px] p-7", ["bg-chalk-2", "bg-[#a9c4a0]", "bg-moss text-chalk"][i])}>
-              <p className="num text-[96px] font-semibold leading-none tracking-[-0.05em]">{s.n}</p>
-              <p className="mt-10 text-[22px] font-semibold">{s.t}</p>
-              <p className="mt-2 max-w-[36ch] text-[16px]">{s.d}</p>
-            </Reveal>
+      <section aria-labelledby="ba-buoc" className="mx-auto max-w-[1360px] px-5 pb-16 md:px-10 md:pb-24 xl:px-0">
+        <h2 id="ba-buoc" className="text-[clamp(28px,7.6vw,36px)] leading-[1.08] md:text-[42px]">Ba bước lên sân</h2>
+        <ol className="mt-6 grid gap-6 md:mt-10 md:grid-cols-3 md:gap-8">
+          {STEPS.map((s) => (
+            <li key={s.n} className="flex gap-4 md:block">
+              <span className="num font-display text-[44px] font-extrabold leading-none text-bib-ink">{s.n}</span>
+              <div className="md:mt-3">
+                <p className="text-[20px] font-semibold">{s.t}</p>
+                <p className="mt-1 max-w-[36ch] text-[17px] text-moss">{s.d}</p>
+              </div>
+            </li>
           ))}
         </ol>
       </section>
 
       <section id="dang-ky" aria-label="Đăng ký" className="bg-night-2 text-chalk">
-        <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-20 md:grid-cols-12 md:items-center md:px-10 md:py-28">
+        <div className="mx-auto grid max-w-[1360px] gap-10 px-5 py-14 md:grid-cols-12 md:items-center md:px-10 md:py-24 xl:px-0">
           <div className="md:col-span-5">
-            <h2 className="text-[13vw] font-semibold leading-[0.92] tracking-[-0.03em] md:text-[clamp(56px,6vw,96px)]">
+            <h2 className="text-[clamp(36px,10vw,48px)] leading-[1.04] md:text-[clamp(44px,4.6vw,68px)]">
               Để lại số,
               <br />
               admin gọi

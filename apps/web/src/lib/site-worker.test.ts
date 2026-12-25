@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Fail, SiteDb, type Call } from "../../worker/site";
+import { bookableCourts } from "./venue";
 import { accept } from "../../worker/assess";
 import { sqlite } from "./test-sqlite";
 
@@ -27,6 +28,12 @@ describe("accounts", () => {
     expect((await snap(token!)).me?.name).toBe("Minh Anh");
     await run({ op: "logout", token: token! });
     expect((await snap(token!)).me).toBeNull();
+  });
+  it("leaves the area empty until the person picks one", async () => {
+    const a = await join("Minh Anh", "0901234568");
+    expect((await snap(a.token)).me!.areas).toEqual([]);
+    await run({ op: "save-me", token: a.token, name: "Minh Anh B", areas: [] });
+    expect((await snap(a.token)).me).toMatchObject({ name: "Minh Anh B", areas: [] });
   });
   it("gives the account to whoever proves the number, and ends the old sessions", async () => {
     const a = await join("Người lạ", "0901234568");
@@ -92,6 +99,31 @@ describe("a game from start to finish", () => {
     await expect(run({ op: "join-chat", token: other.token, id: m.chatId })).rejects.toThrow(Fail);
     await expect(run({ ...game, op: "create-match" })).rejects.toThrow(/đăng nhập/);
   });
+  it("gives the host's number only to people who are in the game", async () => {
+    const host = await join("Chủ Kèo", "0901234568");
+    const guest = await join("Người Vào", "0912345679");
+    const late = await join("Hàng Chờ", "0923456780");
+    const stranger = await join("Người Ngoài", "0934567891");
+    const { id } = await run({ ...game, token: host.token, max: 2 }) as { id: string };
+    const phone = async (token?: string) => (await snap(token, id)).matches.find((m) => m.id === id)!.hostPhone;
+    expect(await phone(guest.token)).toBeUndefined();
+    await run({ op: "rsvp", token: guest.token, id, want: "going" });
+    await run({ op: "rsvp", token: late.token, id, want: "going" });
+    expect(await phone(host.token)).toBe("0901234568");
+    expect(await phone(guest.token)).toBe("0901234568");
+    for (const t of [undefined, stranger.token, late.token]) expect(await phone(t)).toBeUndefined();
+    expect(JSON.stringify(await snap(undefined, id))).not.toContain("0901234568");
+    await run({ op: "rsvp", token: guest.token, id, want: "declined" });
+    expect(await phone(guest.token)).toBeUndefined();
+  });
+  it("closes a game once it has been played", async () => {
+    const host = await join("Chủ Kèo", "0901234568");
+    const guest = await join("Đến Muộn", "0912345679");
+    const { id } = await run({ ...game, token: host.token }) as { id: string };
+    clock = NOW + 3 * 86_400_000;
+    await expect(run({ op: "rsvp", token: guest.token, id, want: "going" })).rejects.toThrow(/đã chơi xong/);
+    expect((await snap(guest.token, id)).matches.find((m) => m.id === id)?.hostPhone).toBeUndefined();
+  });
   it("leaves out people who switched themselves off", async () => {
     const host = await join("Chủ Kèo", "0901234568");
     const guest = await join("Ẩn Danh", "0912345679", { open: false });
@@ -105,7 +137,7 @@ describe("bookings", () => {
   const price = async () => {
     const v = db.admin().venues[0];
     await db.manage({ op: "put-venue", id: v.slug, data: { rules: [{ dayType: "weekday", from: v.open, to: v.close, price: 200000 }] } });
-    return { op: "book", venueSlug: v.slug, courtId: v.courts[0].id, date: "2026-12-25", start: 1080, slots: 2 };
+    return { op: "book", venueSlug: v.slug, courtId: bookableCourts(v)[0].id, date: "2026-12-25", start: 1080, slots: 2 };
   };
   it("takes the price from the venue, never two people at once, and hides who booked", async () => {
     const want = await price();
@@ -137,6 +169,21 @@ describe("admin", () => {
     expect(await db.who(u.token)).toBeNull();
     await expect(run({ op: "login", phone: "0901234568", pass: "matkhau123" })).rejects.toThrow(/bị khóa/);
   });
+  it("keeps a member's chat with the admin away from visitors who know their id", async () => {
+    const u = await join("Minh Anh", "0901234568");
+    await run({ op: "contact", token: u.token, text: "Chuyện riêng" });
+    expect((await snap(u.token)).support).toHaveLength(1);
+    expect(db.snapshot(null, false, undefined, u.id).support).toEqual([]);
+    const guest = await run({ op: "contact", name: "Kẻ lạ", reach: "0900000000", text: "Chen vào", thread: u.id });
+    expect(guest.thread).not.toBe(u.id);
+    expect((await snap(u.token)).support).toHaveLength(1);
+    expect(db.snapshot(null, false, undefined, String(guest.thread)).support).toHaveLength(1);
+  });
+  it("clears a profile without taking the recovery code", async () => {
+    const { token, recoveryCode } = await run({ op: "register", name: "Hải Đăng", phone: "0902223344", pass: "matkhau123" });
+    await db.manage({ op: "drop-user-skills", id: (await db.who(token!))!.id });
+    expect((await run({ op: "reset-password", phone: "0902223344", code: recoveryCode as string, pass: "matkhaumoi9" })).token).toBeTruthy();
+  });
   it("cancels the games of someone who is removed", async () => {
     const host = await join("Chủ Kèo", "0901234568");
     const guest = await join("Khách", "0912345679");
@@ -160,7 +207,7 @@ describe("admin", () => {
     expect((await snap(u.token)).matches.find((m) => m.id === id)?.hostId).toBe(u.id);
 
     const v = db.admin().venues[0];
-    const at = { venueSlug: v.slug, courtId: v.courts[0].id, date: "2026-12-25", slots: 2, guestName: "Khách gọi" };
+    const at = { venueSlug: v.slug, courtId: bookableCourts(v)[0].id, date: "2026-12-25", slots: 2, guestName: "Khách gọi" };
     const one = await db.manage({ op: "add-booking", data: { ...at, start: 1080 } });
     const two = await db.manage({ op: "add-booking", data: { ...at, start: 1140 } });
     await expect(db.manage({ op: "put-booking", id: String(two.id), data: { start: 1110 } })).rejects.toThrow(/đã có người đặt/);
@@ -195,9 +242,9 @@ describe("admin", () => {
     expect(listedGuest.areas).toEqual(["Quận 1", "Quận 3", "Bình Thạnh"]);
     expect(listedGuest.phone).toBe("0912345679");
 
-    // Public host phone + anti-spam 3x/day
+    // Host phone after joining + anti-spam 3x/day
     const { id } = await run({ ...game, token: host.token });
-    expect((await snap(guest.token)).matches.find((m) => m.id === id)?.hostPhone).toBe("0901234568");
+    expect((await snap(guest.token)).matches.find((m) => m.id === id)?.hostPhone).toBeUndefined();
     await run({ op: "rsvp", token: guest.token, id, want: "going" });     // 1
     await run({ op: "rsvp", token: guest.token, id, want: "declined" });  // 2
     await run({ op: "rsvp", token: guest.token, id, want: "going" });     // 3
@@ -221,6 +268,8 @@ describe("admin", () => {
     const alert = await run({ op: "safety-alert", token: guest.token, matchId: soon.id, trustedName: "Mẹ", trustedPhone: "0903214615", venueName: "Sân Tao Đàn", reason: "Lệch GPS", lat: 10.77, lng: 106.69 });
     expect(alert.phone).toBe("0903214615");
     expect(String(alert.alertText)).toContain("maps.google.com");
+    // Nothing is claimed as sent before the message has gone out.
+    expect((await snap(guest.token)).notices.some((n) => /cảnh báo/i.test(n.text))).toBe(false);
 
     // Support chatbot thread + admin reply
     const msg = await run({ op: "contact", token: guest.token, text: "Hỏi về sân ạ" });
@@ -237,5 +286,24 @@ describe("wording from the model", () => {
     expect(accept("bong-da", { ...ok, best: "goalie" })).toBeNull();
     expect(accept("bong-da", { ...ok, summary: `${ok.summary} Xem https://a.b` })).toBeNull();
     expect(accept("bong-da", { ...ok, summary: "Bạn được 95 điểm, đứng đầu danh sách người chơi." })).toBeNull();
+  });
+});
+
+describe("notifications", () => {
+  it("marks one as read, then the rest", async () => {
+    const host = await join("Chủ Kèo", "0903456789", {});
+    const { id } = await run({ ...game, token: host.token });
+    for (const [n, p] of [["Khách Một", "0901234568"], ["Khách Hai", "0912345679"]]) {
+      const g = await join(n, p, {});
+      await run({ op: "rsvp", token: g.token, id, want: "going" });
+    }
+    const list = (await snap(host.token)).notices;
+    expect(list.length).toBeGreaterThan(1);
+    await run({ op: "read", token: host.token, id: list[0].id });
+    const now = (await snap(host.token)).notices;
+    expect(now.find((x) => x.id === list[0].id)?.read).toBe(true);
+    expect(now.filter((x) => !x.read)).toHaveLength(list.filter((x) => !x.read).length - 1);
+    await run({ op: "read", token: host.token });
+    expect((await snap(host.token)).notices.every((x) => x.read)).toBe(true);
   });
 });

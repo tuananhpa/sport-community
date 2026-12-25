@@ -69,7 +69,7 @@ function Notices() {
             const { Icon, bg, fg } = iconFor(n.href);
             return (
               <li key={n.id}>
-                <Link href={n.href} prefetch={false} className={cx("flex items-start gap-3 p-4 transition hover:bg-raised", !n.read && "bg-accent-pale/30")}>
+                <Link href={n.href} prefetch={false} onClick={() => { if (!n.read) void act("read", { id: n.id }, true); }} className={cx("flex items-start gap-3 p-4 transition hover:bg-raised", !n.read && "bg-accent-pale/30")}>
                   <span className={cx("grid size-9 shrink-0 place-items-center rounded-full", bg, fg)}>
                     <Icon size={17} />
                   </span>

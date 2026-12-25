@@ -21,6 +21,8 @@ type State = Snapshot & {
   ready: boolean;
   online: boolean;
   rev: number;
+  /** Which venue list this browser holds; the server leaves the list out when it is still the same. */
+  venueTag?: string;
   look?: string;
   lastRead: Record<string, number>;
   /** Who receives automatic GPS anomaly alerts. */
@@ -52,7 +54,7 @@ type Actions = {
 const EMPTY: Snapshot = { me: null, sms: false, venues: VENUES, people: [], matches: [], invites: [], chats: [], messages: [], polls: [], bookings: [], notices: [], support: [], contact: {} };
 const OFFLINE = "Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.";
 
-type Answer = Extra & { snap?: Snapshot; rev?: number; same?: boolean; error?: string; code?: string };
+type Answer = Extra & { snap?: Omit<Snapshot, "venues"> & { venues?: Venue[] }; venueTag?: string; rev?: number; same?: boolean; error?: string; code?: string };
 async function post(body: unknown): Promise<Answer | null> {
   const r = await fetch("/api/app", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   return r?.headers.get("content-type")?.includes("json") ? ((await r.json().catch(() => null)) as Answer | null) : null;
@@ -84,7 +86,7 @@ export const useStore = create<State & Actions>()(
             }
           }
         }
-        set({ ...a.snap, rev: a.rev ?? 0 });
+        set({ ...a.snap, rev: a.rev ?? 0, venueTag: a.venueTag });
       };
       return {
         ...EMPTY,
@@ -101,7 +103,7 @@ export const useStore = create<State & Actions>()(
           const n = ++turn;
           const want = look ?? s.look;
           if (want !== s.look) set({ look: want });
-          const a = await post({ op: "sync", look: want, thread: s.guestThread, rev: s.ready && want === s.look ? s.rev : 0, as: s.me?.id });
+          const a = await post({ op: "sync", look: want, thread: s.guestThread, rev: s.ready && want === s.look ? s.rev : 0, as: s.me?.id, venueTag: s.venueTag });
           if (!a || a.error) { if (n === turn) set({ ready: true, online: false }); return; }
           take(n, a);
           if (n === turn) set({ ready: true, online: true });
@@ -109,7 +111,7 @@ export const useStore = create<State & Actions>()(
         act: async (op, body = {}, quiet) => {
           const n = ++turn;
           const s = get();
-          const a = await post({ ...body, op, look: s.look, thread: body.thread ?? s.guestThread });
+          const a = await post({ ...body, op, look: s.look, thread: body.thread ?? s.guestThread, venueTag: s.venueTag });
           if (!a || a.error) {
             const error = a?.error ?? OFFLINE;
             if (!quiet) useToast.getState().show(error);
@@ -152,8 +154,8 @@ export const useStore = create<State & Actions>()(
 export const useMyId = () => useStore((s) => s.me?.id ?? "");
 export const ACTIVE: BookingStatus[] = ["held", "pending", "confirmed"];
 export const isActive = (b: Booking) => ACTIVE.includes(b.status) && !(b.status === "held" && b.expiresAt < Date.now());
-/** The booking that covers this half hour, if any. */
-export const slotTaken = (bookings: Booking[], courtId: string, date: string, start: number) =>
-  bookings.find((b) => b.courtId === courtId && b.date === date && isActive(b) && start >= b.start && start < b.start + b.slots * 30) ?? null;
+/** The booking that covers this half hour, if any. Court ids repeat between venues, so the venue has to match too. */
+export const slotTaken = (bookings: Booking[], venueSlug: string, courtId: string, date: string, start: number) =>
+  bookings.find((b) => b.venueSlug === venueSlug && b.courtId === courtId && b.date === date && isActive(b) && start >= b.start && start < b.start + b.slots * 30) ?? null;
 export const published = (venues: Venue[]) => venues.filter((v) => !v.status || v.status === "published");
 export { venueBySlug };

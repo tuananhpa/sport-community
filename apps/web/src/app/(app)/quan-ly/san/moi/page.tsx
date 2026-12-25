@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ImagePlus, X } from "lucide-react";
-import { DEFAULT_LOCATION, DISTRICTS, SPORTS, distanceKm, type SportId, type Venue } from "@/lib/data";
+import { DISTRICTS, SPORTS, distanceKm, type SportId, type Venue } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
 import { formatVND } from "@/lib/money";
 import { uploadImage } from "@/lib/upload";
@@ -17,11 +17,12 @@ import { BackLink, Segmented, btn, card, cx, field, useToast } from "@/component
 const STEPS = ["Thông tin", "Địa chỉ", "Ảnh thật", "Sân con", "Bảng giá", "Hủy sân"];
 const AMENITIES = ["Gửi xe máy", "Gửi xe hơi", "Đèn LED", "Máy lạnh", "Nước uống", "Phòng thay đồ", "Thuê dụng cụ", "Căn tin"];
 
-/** "10.7791, 106.6669", as Google Maps copies it. Null when it is not a point around Ho Chi Minh City. */
-const parsePin = (s: string) => {
+/** "10.7791, 106.6669", as Google Maps copies it. Null when it is not a point near the chosen area. */
+const parsePin = (s: string, area: string) => {
   const m = s.match(/(\d{1,2}\.\d+)\s*,\s*(\d{2,3}\.\d+)/);
   const p = m && { lat: +m[1], lng: +m[2] };
-  return p && distanceKm(p, DEFAULT_LOCATION) < 60 ? p : null;
+  const near = DISTRICTS.find((x) => x.label === area)!;
+  return p && distanceKm(p, near) < 60 ? p : null;
 };
 
 function Wizard() {
@@ -75,7 +76,7 @@ function Wizard() {
     if (step === 0 && !normalizePhone(d.phone)) return "Số điện thoại chưa đúng, ví dụ 0903 214 615.";
     if (step === 0 && d.zalo.trim() && !normalizePhone(d.zalo)) return "Số Zalo chưa đúng. Để trống nếu trùng số điện thoại.";
     if (step === 1 && d.address.trim().length < 6) return "Nhập địa chỉ đầy đủ (số nhà, đường, phường).";
-    if (step === 1 && d.pin.trim() && !parsePin(d.pin)) return "Tọa độ chưa đúng, ví dụ 10.7791, 106.6669. Để trống nếu chưa có.";
+    if (step === 1 && d.pin.trim() && !parsePin(d.pin, d.district)) return `Tọa độ chưa đúng hoặc không nằm ở ${d.district}. Chép lại từ Google Maps, hoặc để trống.`;
     if (step === 2 && d.photos.length < 3) return `Cần tối thiểu 3 ảnh thật, bạn mới có ${d.photos.length}.`;
     if (step === 3 && (d.courts < 1 || d.courts > 20)) return "Số sân con từ 1 đến 20.";
     if (step === 4 && d.open >= d.close) return "Giờ mở cửa phải trước giờ đóng cửa.";
@@ -86,7 +87,7 @@ function Wizard() {
   };
   const place = () => {
     const dist = DISTRICTS.find((x) => x.label === d.district)!;
-    const pin = parsePin(d.pin);
+    const pin = parsePin(d.pin, d.district);
     return { address: `${d.address.trim()}, ${d.district}`, ...(pin ?? { lat: dist.lat, lng: dist.lng }), byAddress: pin ? undefined : true };
   };
   const next = async () => {
@@ -152,7 +153,7 @@ function Wizard() {
             <div><L id="n">Tên sân</L><input id="n" value={d.name} onChange={(e) => up({ name: e.target.value })} placeholder="Ví dụ: Cầu lông Phú Mỹ" className={field} autoFocus /></div>
             <div><L id="s">Môn chính</L><select id="s" value={d.sport} onChange={(e) => up({ sport: e.target.value as SportId })} className={field}>{SPORTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             <div><L id="ds">Mô tả</L><textarea id="ds" rows={3} value={d.description} onChange={(e) => up({ description: e.target.value })} placeholder="Mặt sân, đèn, có mái che không, chỗ gửi xe…" className={cx(field, "h-auto py-2.5")} /></div>
-            <div><L id="ph">SĐT liên hệ</L><input id="ph" inputMode="tel" value={d.phone} onChange={(e) => up({ phone: e.target.value })} className={field} /></div>
+            <div><L id="ph">Số điện thoại</L><input id="ph" inputMode="tel" value={d.phone} onChange={(e) => up({ phone: e.target.value })} className={field} /></div>
             <div><L id="za">Số Zalo</L><input id="za" inputMode="tel" value={d.zalo} onChange={(e) => up({ zalo: e.target.value })} placeholder="Để trống nếu trùng số điện thoại" className={field} /></div>
             <fieldset><legend className="text-[15px] font-medium mb-1.5">Tiện ích</legend>
               <div className="flex flex-wrap gap-2">{AMENITIES.map((a) => { const on = d.amenities.includes(a); return <button type="button" key={a} aria-pressed={on} onClick={() => up({ amenities: on ? d.amenities.filter((x) => x !== a) : [...d.amenities, a] })} className={cx("h-9 px-3 rounded-full border text-[14px] transition", on ? "bg-ink text-white border-ink" : "bg-surface border-control")}>{a}</button>; })}</div>

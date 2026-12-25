@@ -43,7 +43,7 @@ function PollCard({ p }: { p: Poll }) {
           );
         })}
       </ul>
-      <div className="flex justify-between items-center mt-3 text-[13px] text-faint">
+      <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 mt-3 text-[13px] text-faint">
         <span>{voters} người đã bình chọn</span>
         {p.by === ME && !p.closed && <button onClick={() => act("close-poll", { id: p.id })} className="text-ink font-medium hover:underline">Đóng bình chọn</button>}
         {me && p.by !== ME && <span>Tạo bởi {personOf(p.by).name}</span>}
@@ -128,7 +128,7 @@ function Room() {
           <h1 className="text-xl font-semibold truncate">{match ? placeOf(match) : chat.name}</h1>
           <p className="text-[14px] text-muted">{chat.memberIds.length} thành viên</p>
         </div>
-        <button className={btn.quiet} onClick={() => { navigator.clipboard?.writeText(`${location.origin}/nhom/xem/?id=${chat.id}`); toast("Đã copy link mời vào nhóm"); }}><Link2 size={16} />Mời</button>
+        <button className={btn.quiet} onClick={() => { navigator.clipboard?.writeText(`${location.origin}/nhom/xem/?id=${chat.id}`); toast("Đã chép đường dẫn mời vào nhóm, giờ dán vào tin nhắn"); }}><Link2 size={16} />Mời</button>
       </div>
 
       {match && (
@@ -160,7 +160,7 @@ function Room() {
               <div className={cx("max-w-[80%] flex flex-col", mine ? "items-end" : "items-start")}>
                 {head && <p className="text-[13px] text-faint mb-1 px-1">{mine ? "" : `${personOf(m.userId, me.name).name} · `}{clock(m.at)}</p>}
                 {poll ? <PollCard p={poll} /> : ex ? <ExpenseCard e={ex} /> : (
-                  <p className={cx("px-3.5 py-2 rounded-[18px] text-[16px] leading-snug break-words", mine ? "bg-ink text-white rounded-br-[6px]" : "bg-surface border border-line rounded-bl-[6px]")}>{m.text}</p>
+                  <p className={cx("px-3.5 py-2 rounded-card text-[16px] leading-snug break-words", mine ? "bg-ink text-white rounded-br-[6px]" : "bg-surface border border-line rounded-bl-[6px]")}>{m.text}</p>
                 )}
               </div>
             </div>

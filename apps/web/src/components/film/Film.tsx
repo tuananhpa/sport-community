@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, CalendarPlus, Check, MapPin, Move, UserRound, Users } from "lucide-react";
+import { ArrowDown, Check, MapPin, Move, Users } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { PEOPLE, SPORTS, sportById, type SportId } from "@/lib/data";
 import { startFlowHref } from "@/lib/flow";
@@ -335,7 +335,7 @@ export function Film() {
               data-lift={x.lift}
               style={{ visibility: "hidden", opacity: 0 }}
               className={cx(
-                "absolute left-0 top-0 whitespace-nowrap rounded-[8px] px-2 py-1 md:px-2.5",
+                "absolute left-0 top-0 whitespace-nowrap rounded-ctl px-2 py-1 md:px-2.5",
                 x.tone === "orange" ? "bg-bib text-[#2a0d00]" : x.tone === "green" ? "bg-[#35c46f] text-[#04210f]" : x.tone === "plain" ? "bg-night/75 text-white" : "bg-chalk text-night",
               )}
             >
@@ -345,8 +345,8 @@ export function Film() {
         </div>
 
         {chapter(0, <>
-          <h1 className="font-display text-[clamp(34px,10.5vw,56px)] font-black leading-[0.96] md:text-[clamp(52px,6.2vw,104px)]">Tìm sân, gọi kèo quanh bạn</h1>
-          <p className={cx(p, "max-md:mt-3")}>Thiếu người thì tìm đúng vị trí mà mời. Muốn chơi thì vào kèo đang tuyển.</p>
+          <h1 className="font-display text-[clamp(34px,10.5vw,56px)] font-black leading-[0.96] md:text-[clamp(52px,6.2vw,104px)]">Tìm sân, tìm người chơi cùng</h1>
+          <p className={cx(p, "max-md:mt-3")}>Kèo là trận đang rủ thêm người. Muốn chơi thì vào, thiếu người thì mở kèo.</p>
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap md:mt-6 md:gap-3">
             <Link href={startFlowHref(`/keo/?mon=${sport}`, mine)} className={`${siteBtn} gap-2 bg-bib text-[#2a0d00] hover:bg-[#ff8450] max-md:px-4`}><Users size={18} />Tìm kèo</Link>
             <Link href={startFlowHref(`/san/?mon=${sport}`, mine)} className={`${siteBtn} gap-2 bg-white text-night hover:bg-chalk max-md:px-4`}><MapPin size={18} />Tìm sân</Link>
@@ -354,7 +354,7 @@ export function Film() {
         </>)}
         {chapter(1, <>
           <h2 className={h}>7 môn thể thao quanh bạn</h2>
-          <p className={p}>Kéo bản đồ để xem quanh khu vực, hoặc chọn môn để vào đội hình và cách ghép kèo.</p>
+          <p className={p}>Kéo bản đồ để xem quanh khu vực, hoặc chọn một môn để xem cách tìm người chơi cùng.</p>
           <SportPicker sport={sport} onPick={pick} onFocus={(id) => { focusSport.current = id; }} />
         </>)}
         {chapter(2, <>
@@ -366,12 +366,12 @@ export function Film() {
           <p className={p}>Mỗi người chọn trình độ, vị trí muốn chơi và vài điểm mạnh. Chủ kèo mở danh sách là thấy ngay ai hợp vị trí đang thiếu.</p>
         </>)}
         {chapter(4, <>
-          <h2 className={h}>Mời một chạm, nhận lời là vào kèo</h2>
-          <p className={p}>Người được mời nhận thông báo có sân, giờ và vị trí. Họ bấm nhận lời là có chỗ trong đội hình.</p>
+          <h2 className={h}>Mời một lần bấm, nhận lời là vào</h2>
+          <p className={p}>Người được mời nhận thông báo có sân, giờ và vị trí. Bấm nhận lời là có chỗ.</p>
         </>)}
         {chapter(5, <>
           <h2 className={h}>Đủ người là chơi</h2>
-          <p className={p}>Vị trí cuối có người nhận thì kèo tự chốt. Ai tới sau vào hàng chờ, có người bận là được lên.</p>
+          <p className={p}>Ai tới sau thì vào hàng chờ, có người bận là được lên.</p>
         </>)}
         {chapter(6, <>
           <h2 className={h}>Cả đội trong một nhóm chat</h2>
@@ -379,19 +379,7 @@ export function Film() {
         </>)}
         {chapter(7, <>
           <h2 className={h}>Tối nay chơi không?</h2>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 md:mt-7 md:gap-3">
-            {[
-              { href: startFlowHref(`/keo/?mon=${sport}`, mine), Icon: Users, t: "Tìm kèo", d: "Đang thiếu người", hot: true },
-              { href: startFlowHref(`/san/?mon=${sport}`, mine), Icon: MapPin, t: "Tìm sân", d: `${sportById(sport).name} gần bạn` },
-              mine ? { href: "/tu-danh-gia/", Icon: UserRound, t: "Hồ sơ cá nhân", d: mine.name } : { href: "/dang-nhap/", Icon: UserRound, t: "Đăng nhập", d: "Tạo hồ sơ cá nhân" },
-              { href: startFlowHref(`/keo/tao/?mon=${sport}`, mine), Icon: CalendarPlus, t: "Mở kèo", d: "Rồi mời người" },
-            ].map(({ href, Icon, t, d, hot }) => (
-              <Link key={t} href={href} className={cx("flex items-center gap-3 rounded-[16px] p-3 transition active:scale-[.98] md:p-4", hot ? "bg-bib text-[#2a0d00] hover:bg-[#ff8450]" : "bg-white text-night hover:bg-chalk")}>
-                <span className={cx("grid size-11 shrink-0 place-items-center rounded-[12px] md:size-13", hot ? "bg-[#2a0d00] text-bib" : "bg-night text-white")}><Icon size={24} /></span>
-                <span className="min-w-0"><b className="block text-[16px] font-semibold md:text-[19px]">{t}</b><span className="block truncate text-[13px] md:text-[15px]">{d}</span></span>
-              </Link>
-            ))}
-          </div>
+          <p className={p}>Kéo xuống để tìm sân hoặc tìm kèo.</p>
         </>)}
 
         <div className="absolute bottom-4 left-4 flex items-center gap-2 sm:bottom-5 sm:left-5 md:left-10 xl:left-[max(40px,calc((100vw-1440px)/2+40px))]">

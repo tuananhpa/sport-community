@@ -73,7 +73,7 @@ export function Admin() {
   if (!desk || !data)
     return (
       <main className="grid min-h-dvh place-items-center bg-night p-5">
-        <form onSubmit={(e) => { e.preventDefault(); const k = String(new FormData(e.currentTarget).get("key") ?? "").trim(); if (/^[\x21-\x7e]+$/.test(k)) enter(k); else setErr("Nhập mã admin."); }} className="w-full max-w-[420px] rounded-[20px] bg-white p-6 sm:p-8">
+        <form onSubmit={(e) => { e.preventDefault(); const k = String(new FormData(e.currentTarget).get("key") ?? "").trim(); if (/^[\x21-\x7e]+$/.test(k)) enter(k); else setErr("Nhập mã admin."); }} className="w-full max-w-[420px] rounded-card bg-white p-6 sm:p-8">
           <Mark size={36} bg="#fff" />
           <h1 className="mt-4 font-display text-[28px] font-extrabold leading-tight">Trang quản trị</h1>
           <label htmlFor="ad-key" className="mt-5 block font-medium">Mã admin</label>
@@ -97,14 +97,14 @@ export function Admin() {
           </div>
           <nav aria-label="Quản trị" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-0">
             {TABS.map(([id, t, Icon]) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} className={cx("flex h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 text-[15px] transition", tab === id ? "bg-white font-medium text-night" : "text-white/85 hover:bg-white/10")}>
+              <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} className={cx("flex h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-ctl px-3 text-[15px] transition", tab === id ? "bg-white font-medium text-night" : "text-white/85 hover:bg-white/10")}>
                 <Icon size={18} />{t}{!!todo[id] && <span className="num ml-auto rounded-full bg-bib px-2 text-[13px] font-semibold text-[#2a0d00]">{todo[id]}</span>}
               </a>
             ))}
           </nav>
           <div className="mt-auto hidden gap-1 lg:grid">
-            <Link href="/" className="rounded-[10px] px-3 py-2 text-[15px] text-white/85 hover:bg-white/10">Xem trang</Link>
-            <button type="button" onClick={() => leave()} className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-left text-[15px] text-white/85 hover:bg-white/10"><LogOut size={17} />Thoát</button>
+            <Link href="/" className="rounded-ctl px-3 py-2 text-[15px] text-white/85 hover:bg-white/10">Xem trang</Link>
+            <button type="button" onClick={() => leave()} className="flex items-center gap-2 rounded-ctl px-3 py-2 text-left text-[15px] text-white/85 hover:bg-white/10"><LogOut size={17} />Thoát</button>
           </div>
         </aside>
         <main className="mx-auto w-full max-w-[1120px] px-4 py-6 lg:px-8 lg:py-8"><Screen /></main>
@@ -134,7 +134,7 @@ function Overview() {
         <ul className="mt-2 divide-y divide-line">
           {waiting.map(([n, t, to]) => <li key={t}><a href={`#${to}`} className="flex min-h-12 items-center justify-between gap-4 hover:text-accent"><span><b className="num">{n}</b> {t}</span><span className="font-medium">Mở</span></a></li>)}
           {!has && <li><a href="#lien-he" className="flex min-h-12 items-center justify-between gap-4 hover:text-accent"><span>Chưa có số Zalo hay email của admin trên trang Liên hệ</span><span className="font-medium">Điền</span></a></li>}
-          {samples > 0 && <li><a href="#san" className="flex min-h-12 items-center justify-between gap-4 hover:text-accent"><span><b className="num">{samples}</b> sân chưa phải sân thật, thay hoặc xóa trước khi mời người dùng</span><span className="font-medium">Mở</span></a></li>}
+          {samples > 0 && <li><a href="#san" className="flex min-h-12 items-center justify-between gap-4 hover:text-accent"><span><b className="num">{samples}</b> sân chưa gọi xác nhận, nên hỏi lại chủ sân trước khi mời người dùng</span><span className="font-medium">Mở</span></a></li>}
           {!waiting.length && has && !samples && <li className="py-3 text-muted">Không còn việc nào.</li>}
         </ul>
       </section>
@@ -158,8 +158,8 @@ function VenuesTab() {
         <select aria-label="Môn" value={sport} onChange={(e) => setSport(e.target.value)} className={cx(field, "w-auto")}><option value="">Mọi môn</option>{SPORTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       </Head>
       <Rows empty="Chưa có sân nào.">{list.map((v) => (
-        <Row key={v.slug} title={v.name} pic={<img src={thumb(v.photos[0])} alt="" className="h-14 w-20 shrink-0 rounded-[8px] object-cover" />} sub={<>{sportById(v.sport).name} · {v.address}<br />{v.phone || v.zalo || "Chưa có số liên hệ"}{v.rules.length ? "" : " · chưa có giá"}</>}
-          tags={<>{v.status === "pending_review" && <Pill tone="warn">Chờ duyệt</Pill>}{v.status === "hidden" && <Pill tone="neutral">Đang ẩn</Pill>}{v.sample && <Pill tone="info">Chưa phải sân thật</Pill>}</>}
+        <Row key={v.slug} title={v.name} pic={<img src={thumb(v.photos[0])} alt="" className="h-14 w-20 shrink-0 rounded-ctl object-cover" />} sub={<>{sportById(v.sport).name} · {v.address}<br />{v.phone || v.zalo || "Chưa có số liên hệ"}{v.rules.length ? "" : " · chưa có giá"}</>}
+          tags={<>{v.status === "pending_review" && <Pill tone="warn">Chờ duyệt</Pill>}{v.status === "hidden" && <Pill tone="neutral">Đang ẩn</Pill>}{v.sample && <Pill tone="info">Chưa xác nhận</Pill>}</>}
           extra={v.status === "pending_review" ? <button type="button" onClick={() => show(v.slug, "published", "Đã duyệt, sân đang hiện trên trang")} className={btn.accent}>Duyệt</button> : <button type="button" aria-label={v.status === "hidden" ? `Hiện ${v.name}` : `Ẩn ${v.name}`} onClick={() => show(v.slug, v.status === "hidden" ? "published" : "hidden", v.status === "hidden" ? "Sân đã hiện lại" : "Sân đã ẩn khỏi trang")} className="grid size-11 place-items-center rounded-ctl hover:bg-raised">{v.status === "hidden" ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
           onEdit={() => setEdit(v.slug)} remove={<Remove op="del-venue" id={v.slug} name={v.name} note="Sân mất khỏi trang và không khôi phục được. Chỉ muốn tạm giấu thì bấm nút ẩn." />} />
       ))}</Rows>
@@ -226,9 +226,9 @@ function UsersTab() {
     <div>
       <Head title="Người dùng" count={list.length} q={q} setQ={setQ} action={<button type="button" onClick={() => setEdit("new")} className={btn.primary}><Plus size={18} />Thêm người dùng</button>} />
       <Rows empty={q ? "Không tìm thấy ai." : "Chưa có ai đăng ký."}>{list.map((u) => (
-        <Row key={u.id} title={u.name} sub={<>{formatPhone(u.phone)} · {u.area}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ chơi"} · ghé {timeAgo(u.seen)}</>}
+        <Row key={u.id} title={u.name} sub={<>{[formatPhone(u.phone), u.area].filter(Boolean).join(" · ")}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ"} · ghé {timeAgo(u.seen)}</>}
           tags={<>{u.role === "owner" && <Pill tone="info">Chủ sân</Pill>}{u.verified && <Pill tone="ok">Đã xác thực</Pill>}{u.banned && <Pill tone="bad">Đã khóa</Pill>}{!u.open && <Pill tone="neutral">Không nhận lời mời</Pill>}</>}
-          extra={<button type="button" onClick={() => setSkills(u.id)} aria-label={`Hồ sơ chơi của ${u.name}`} className="grid size-11 place-items-center rounded-ctl hover:bg-raised"><IdCard size={18} /></button>}
+          extra={<button type="button" onClick={() => setSkills(u.id)} aria-label={`Hồ sơ của ${u.name}`} className="grid size-11 place-items-center rounded-ctl hover:bg-raised"><IdCard size={18} /></button>}
           onEdit={() => setEdit(u.id)} remove={<Remove op="del-user" id={u.id} name={u.name} note="Hồ sơ, lời mời và kèo người này đang mở sẽ mất theo, không khôi phục được. Chỉ muốn chặn thì khóa tài khoản trong phần sửa." />} />
       ))}</Rows>
       {(edit === "new" || open) && <UserForm key={edit} u={open} onClose={() => setEdit(null)} />}

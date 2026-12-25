@@ -22,7 +22,7 @@ const spot = (sport: SportId, x: number, y: number) => {
  */
 export function PositionCourt({ sport, active, onPick, count, label, className }: { sport: SportId; active: (id: string) => boolean; onPick?: (id: string) => void; count?: (id: string) => number; label: string; className?: string }) {
   return (
-    <div role="group" aria-label={label} className={cx("relative w-full overflow-hidden rounded-[16px]", className)} style={{ aspectRatio: courtAspect(sport) }}>
+    <div role="group" aria-label={label} className={cx("relative w-full overflow-hidden rounded-card", className)} style={{ aspectRatio: courtAspect(sport) }}>
       <CourtArt sport={sport} className="absolute inset-0 [&>svg]:h-full [&>svg]:w-full" />
       {SKILLS[sport].positions.map((p) => {
         const on = active(p.id);
@@ -36,9 +36,9 @@ export function PositionCourt({ sport, active, onPick, count, label, className }
             className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 p-1 outline-none"
           >
             <span className={cx("grid size-10 place-items-center rounded-full text-[13px] font-bold ring-2 transition duration-200 group-active:scale-90 group-focus-visible:ring-4 sm:size-12", on ? "bg-bib text-[#2a0d00] ring-white" : "bg-night/70 text-white ring-white/70 group-hover:bg-night")}>
-              {n > 1 ? n : p.short}
+              {n > 0 ? n : on ? <Check size={18} strokeWidth={3} /> : <Plus size={18} strokeWidth={2.4} />}
             </span>
-            <span className={cx("whitespace-nowrap rounded-[6px] bg-night/80 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white sm:block sm:text-[12px]", !on && "hidden")}>{p.name}</span>
+            <span className="whitespace-nowrap rounded-[6px] bg-night/80 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white sm:text-[12px]">{p.name}</span>
           </C>
         );
       })}
@@ -110,7 +110,7 @@ export function PlayerRow({ person, sport, pos, score, action, i = 0 }: { person
       <Avatar id={person.id} size={44} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-semibold"><span className="truncate">{person.name}</span>{person.verified && <BadgeCheck size={16} className="shrink-0 text-accent" aria-label="Đã xác thực" />}</p>
-        <p className="text-[14px] text-muted">{[prof.level !== undefined && LEVELS[prof.level], positionOf(sport, prof.positions[0])?.name, areaText].filter(Boolean).join(" · ")}</p>
+        <p className="text-[14px] text-muted">{[prof.level !== undefined && LEVELS[prof.level], prof.positions.map((x) => positionOf(sport, x)?.name).filter(Boolean).join(", "), areaText].filter(Boolean).join(" · ")}</p>
         {person.phone && (
           <a href={`tel:${person.phone}`} className="num mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
             <Phone size={13} />{formatPhone(person.phone)}
@@ -140,7 +140,7 @@ export function RequireVerified({ children, what }: { children: React.ReactNode;
 }
 
 export const InviteButton = ({ state, onClick }: { state: "free" | "sent" | "in" | "no"; onClick: () => void }) => (
-  <button type="button" disabled={state !== "free"} onClick={onClick} className={cx("inline-flex h-10 shrink-0 items-center gap-1 rounded-[10px] px-3 text-[14px] font-medium transition active:scale-95", state === "free" ? "bg-ink text-white hover:bg-night-2" : "bg-raised text-muted")}>
+  <button type="button" disabled={state !== "free"} onClick={onClick} className={cx("inline-flex h-10 shrink-0 items-center gap-1 rounded-ctl px-3 text-[14px] font-medium transition active:scale-95", state === "free" ? "bg-ink text-white hover:bg-night-2" : "bg-raised text-muted")}>
     {state === "free" ? <><Plus size={15} />Mời</> : { sent: "Đã mời", in: "Đã vào", no: "Bận" }[state]}
   </button>
 );

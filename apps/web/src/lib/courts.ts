@@ -37,7 +37,7 @@ export const COURTS: Record<SportId, CourtSpec> = {
   },
   pickleball: {
     len: 13.41, wid: 6.1, margin: 1.4, surround: "#3f8a5c", surface: "#2f6fb7", line: "#ffffff", lineW: 0.05,
-    dims: "Sân 13,41 × 6,1 m · vùng kitchen 2,13 m",
+    dims: "Sân 13,41 × 6,1 m",
     draw: () =>
       F(4.575, 0, 4.26, 6.1, "#3c82cc") +
       R(0, 0, 13.41, 6.1) + L(4.575, 0, 4.575, 6.1) + L(8.835, 0, 8.835, 6.1) + L(0, 3.05, 4.575, 3.05) + L(8.835, 3.05, 13.41, 3.05) +

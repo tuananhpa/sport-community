@@ -3,8 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CalendarPlus, Clock, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
-import { DEFAULT_LOCATION, distanceKm, sportById, venueBySlug } from "@/lib/data";
-import { COURTS } from "@/lib/courts";
+import { DEFAULT_LOCATION, distanceKm, minPrice, venueBySlug } from "@/lib/data";
 import { CourtArt } from "@/components/CourtArt";
 import { addDays, formatDay, fromISO, nowMinutes, relativeDay, todayISO, weekdayShort } from "@/lib/date";
 import { FEATURES } from "@/lib/features";
@@ -13,7 +12,7 @@ import { dayTypeOf, minToHHMM, rangePrice, slotPrice } from "@/lib/pricing";
 import { slotTaken, useStore } from "@/lib/store";
 import { GoogleMap, directionsHref } from "./GoogleMap";
 import { formatPhone } from "@/lib/phone";
-import { courtsLabel, hasContact, hasPrice, hasZalo, hoursLabel, telHref, thumb, zaloHref } from "@/lib/venue";
+import { courtsLabel, hasContact, hasPrice, hasZalo, hoursLabel, ownWords, telHref, thumb, zaloHref } from "@/lib/venue";
 import { zaloBtn } from "@/components/VenueCard";
 import { BackLink, Empty, ScreenSkeleton, Sheet, SportChip, btn, card, cx, useHydrated, useToast } from "@/components/ui";
 
@@ -49,7 +48,8 @@ export function VenueDetail({ slug }: { slug: string }) {
   const past = date === todayISO() ? nowMinutes() : -1;
   const cellState = (courtId: string, t: number) => {
     if (t <= past) return "past";
-    const taken = slotTaken(bookings, courtId, date, t);
+    if (slotPrice(v.rules, dayType, t) === null) return "unpriced";
+    const taken = slotTaken(bookings, v.slug, courtId, date, t);
     if (taken) return me && taken.userId === me.id ? "mine" : "taken";
     return "free";
   };
@@ -95,20 +95,20 @@ export function VenueDetail({ slug }: { slug: string }) {
   const bands = (dt: "weekday" | "weekend") => v.rules.filter((r) => r.dayType === dt);
 
   return (
-    <div className="pb-20 lg:pb-0 lg:grid lg:grid-cols-[1fr_360px] lg:gap-8">
+    <div className="pb-20 lg:pb-0 lg:grid lg:grid-cols-[1fr_280px] lg:gap-8 xl:grid-cols-[1fr_360px]">
       <div className="min-w-0">
         <BackLink href="/san/">Tìm sân</BackLink>
         {v.status === "pending_review" && <p className="mb-3 px-4 py-2.5 rounded-inner bg-warn-bg text-warn-ink text-[15px]">Sân đang chờ admin duyệt, chỉ bạn nhìn thấy trang này.</p>}
 
-        <div className="grid gap-2 sm:grid-cols-[1fr_120px]">
-          <button onClick={() => setZoom({ src: v.photos[photo], alt: `Ảnh ${photo + 1} của ${v.name}` })} className="relative overflow-hidden rounded-card bg-line aspect-[4/3] sm:aspect-auto sm:h-[440px]" aria-label="Xem ảnh lớn">
+        <div className="grid gap-2">
+          <button onClick={() => setZoom({ src: v.photos[photo], alt: `Ảnh ${photo + 1} của ${v.name}` })} className="relative overflow-hidden rounded-card bg-line aspect-[4/3] w-full sm:aspect-[3/2]" aria-label="Xem ảnh lớn">
             <img src={v.photos[photo]} alt={`Ảnh ${photo + 1} của ${v.name}`} width={1600} height={1000} className="size-full object-cover" />
             <span className="absolute bottom-3 right-3 px-2.5 h-7 grid place-items-center rounded-full bg-ink/80 text-white text-[13px] num">{photo + 1}/{v.photos.length}</span>
           </button>
           {v.photos.length > 1 && (
-            <div className="no-scrollbar flex sm:flex-col gap-2 overflow-x-auto sm:overflow-y-auto sm:max-h-[440px]">
+            <div className="no-scrollbar flex gap-2 overflow-x-auto">
               {v.photos.map((p, i) => (
-                <button key={p} onClick={() => setPhoto(i)} aria-label={`Ảnh ${i + 1}`} aria-pressed={photo === i} className={cx("shrink-0 overflow-hidden rounded-inner h-[72px] w-[96px] sm:w-full sm:h-[104px] border-2 transition", photo === i ? "border-ink" : "border-transparent opacity-80 hover:opacity-100")}>
+                <button key={p} onClick={() => setPhoto(i)} aria-label={`Ảnh ${i + 1}`} aria-pressed={photo === i} className={cx("shrink-0 overflow-hidden rounded-inner h-[72px] w-[96px] sm:h-[88px] sm:w-[128px] border-2 transition", photo === i ? "border-ink" : "border-transparent opacity-80 hover:opacity-100")}>
                   <img src={thumb(p)} alt="" width={240} height={160} loading="lazy" className="size-full object-cover" />
                 </button>
               ))}
@@ -119,62 +119,36 @@ export function VenueDetail({ slug }: { slug: string }) {
         <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.02em]">{v.name}</h1>
-            <p className="text-muted mt-1 flex items-center gap-1.5"><MapPin size={16} strokeWidth={1.6} />{v.address} · {km.toFixed(1).replace(".", ",")} km</p>
+            <p className="text-muted mt-1 flex gap-1.5"><MapPin size={16} strokeWidth={1.6} className="mt-1 shrink-0" />{v.address} · {km.toFixed(1).replace(".", ",")} km</p>
           </div>
           <SportChip id={v.sport} size="md" />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={btn.ghost}><Navigation size={16} />Chỉ đường</a>
-          {hasContact(v) ? <>
+          {/* Without a price the call and Zalo buttons sit in the price box, which is always on screen. */}
+          {priced && hasContact(v) && <>
             <a href={telHref(v)} className={cx(btn.ghost, "num")}><Phone size={16} />{formatPhone(v.phone || v.zalo || "")}</a>
             {hasZalo(v) && <a href={zaloHref(v)} target="_blank" rel="noreferrer" className={zaloBtn}><MessageCircle size={17} />Nhắn Zalo</a>}
-          </> : <Link href={`/lien-he/?san=${v.slug}`} className={btn.ghost}><MessageCircle size={17} />Hỏi admin</Link>}
-          <Link href={`/keo/tao/?san=${v.slug}`} className={cx(btn.accent, "col-span-2 sm:col-span-1")}><CalendarPlus size={17} />Mở kèo ở sân này</Link>
+          </>}
+          <Link href={`/keo/tao/?san=${v.slug}`} className={cx(btn.accent, priced && hasContact(v) && hasZalo(v) && "col-span-2 sm:col-span-1")}><CalendarPlus size={17} />Rủ người chơi</Link>
         </div>
-        <p className="mt-4 max-w-[62ch]">{v.description}</p>
-        <div className="relative mt-5 h-36 overflow-hidden rounded-card sm:h-44">
-          <CourtArt sport={v.sport} className="absolute inset-0" />
-          <div className="absolute bottom-3 left-3 rounded-inner bg-white/95 px-3 py-2">
-            <p className="text-[15px] font-semibold" style={{ color: sportById(v.sport).ink }}>{sportById(v.sport).name}</p>
-            <p className="text-[13px] text-muted">{COURTS[v.sport].dims} · {courtsLabel(v)}</p>
-          </div>
-        </div>
+        {ownWords(v) && <p className="mt-4 max-w-[62ch]">{v.description}</p>}
         <section className={cx(card, "mt-5 p-5")} aria-labelledby="tt">
           <h2 id="tt" className="text-lg font-semibold">Thông tin sân</h2>
           <dl className="mt-3 grid gap-x-8 gap-y-3 text-[15px] sm:grid-cols-[130px_1fr]">
-            <dt className="text-muted">Địa chỉ</dt><dd className="max-sm:-mt-3 font-medium">{v.address}</dd>
-            <dt className="text-muted">Giờ mở cửa</dt><dd className="num max-sm:-mt-3">{hoursLabel(v)}, mỗi ngày</dd>
-            <dt className="text-muted">Quy mô</dt><dd className="max-sm:-mt-3">{courtsLabel(v)}. {COURTS[v.sport].dims}</dd>
-            {hasContact(v) ? (
-              <>
-                <dt className="text-muted">Điện thoại</dt><dd className="num max-sm:-mt-3 font-medium">{formatPhone(v.phone || v.zalo || "")}</dd>
-                {hasZalo(v) && <><dt className="text-muted">Zalo</dt><dd className="num max-sm:-mt-3 font-medium">{formatPhone(v.zalo || v.phone || "")}</dd></>}
-              </>
-            ) : (
-              <>
-                <dt className="text-muted">Giá & liên hệ</dt>
-                <dd className="max-sm:-mt-3 font-bold text-ink">Chưa có giá và số liên hệ</dd>
-              </>
-            )}
-            <dt className="text-muted">Tiện ích</dt>
-            <dd className="max-sm:-mt-1.5"><ul className="flex flex-wrap gap-2">{v.amenities.map((a) => <li key={a} className="grid h-8 place-items-center rounded-full border border-line bg-raised px-3 text-[14px]">{a}</li>)}</ul></dd>
+            <dt className="text-muted">Giá</dt><dd className="max-sm:-mt-3 font-semibold">{priced ? `Từ ${formatVND(minPrice(v)!)}/giờ` : "Chưa có, bạn hỏi thẳng sân"}</dd>
+            <dt className="text-muted">Giờ mở cửa</dt><dd className="num max-sm:-mt-3">{hoursLabel(v) || "Chưa rõ, bạn hỏi thẳng sân"}</dd>
+            {courtsLabel(v) && <><dt className="text-muted">Số sân</dt><dd className="max-sm:-mt-3">{courtsLabel(v)}</dd></>}
+            <dt className="text-muted">Điện thoại</dt><dd className="num max-sm:-mt-3 font-medium">{hasContact(v) ? formatPhone(v.phone || v.zalo || "") : "Chưa có"}</dd>
+            {v.amenities.length > 0 && <><dt className="text-muted">Tiện ích</dt>
+            <dd className="max-sm:-mt-1.5"><ul className="flex flex-wrap gap-2">{v.amenities.map((a) => <li key={a} className="grid h-8 place-items-center rounded-full border border-line bg-raised px-3 text-[14px]">{a}</li>)}</ul></dd></>}
           </dl>
         </section>
 
         <section className="mt-6" aria-labelledby="vt">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 id="vt" className="text-xl font-semibold">Vị trí sân & Bản đồ</h2>
-              <p className="text-[14px] text-muted">{v.address}</p>
-            </div>
-            <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={btn.ghost}><Navigation size={16} />Mở Google Maps</a>
-          </div>
+          <h2 id="vt" className="mb-3 text-xl font-semibold">Bản đồ</h2>
           <GoogleMap spot={v} className="h-[340px] sm:h-[400px]" />
         </section>
-
-        {!priced && (
-          <section className={cx(card, "mt-4 p-5 lg:hidden")} aria-labelledby="gia-m"><AskPrice id="gia-m" /></section>
-        )}
 
         {priced && <>
         <section className="mt-4 grid gap-4 sm:grid-cols-2" aria-label="Giá và chính sách">
@@ -183,6 +157,7 @@ export function VenueDetail({ slug }: { slug: string }) {
             {(["weekday", "weekend"] as const).map((dt) => (
               <div key={dt} className="mb-3 last:mb-0">
                 <p className="text-[13px] text-faint mb-1">{dt === "weekday" ? "Thứ 2 – Thứ 6" : "Thứ 7, Chủ nhật"}</p>
+                {!bands(dt).length && <p className="py-1">Chưa có giá</p>}
                 {bands(dt).map((r) => (
                   <p key={r.from} className="flex justify-between py-1 num"><span>{minToHHMM(r.from)}–{minToHHMM(r.to)}</span><span className="font-medium">{formatVND(r.price)}<span className="text-faint text-[13px]">/giờ</span></span></p>
                 ))}
@@ -210,11 +185,11 @@ export function VenueDetail({ slug }: { slug: string }) {
         <section className="mt-8" aria-labelledby="lich">
           <div className="flex items-end justify-between gap-3 mb-3">
             <h2 id="lich" className="text-xl font-semibold">Lịch trống</h2>
-            <p className="text-muted text-[14px] flex items-center gap-1"><Clock size={14} />{minToHHMM(v.open)}–{minToHHMM(v.close)}</p>
+            <p className="text-muted text-[14px] flex items-center gap-1"><Clock size={14} />{hoursLabel(v)}</p>
           </div>
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-1" role="radiogroup" aria-label="Chọn ngày">
             {Array.from({ length: 7 }, (_, i) => addDays(todayISO(), i)).map((d) => (
-              <button key={d} role="radio" aria-checked={d === date} onClick={() => { setDate(d); setSel(null); setError(""); }} className={cx("shrink-0 w-[66px] h-[58px] rounded-[12px] border text-center transition", d === date ? "bg-ink text-white border-ink" : "bg-surface border-line hover:border-control")}>
+              <button key={d} role="radio" aria-checked={d === date} onClick={() => { setDate(d); setSel(null); setError(""); }} className={cx("shrink-0 w-[66px] h-[58px] rounded-card border text-center transition", d === date ? "bg-ink text-white border-ink" : "bg-surface border-line hover:border-control")}>
                 <span className="block text-[13px] opacity-80">{d === todayISO() ? "Hôm nay" : weekdayShort(d)}</span>
                 <span className="block font-semibold num">{fromISO(d).getDate()}/{fromISO(d).getMonth() + 1}</span>
               </button>
@@ -250,10 +225,10 @@ export function VenueDetail({ slug }: { slug: string }) {
                               disabled={st !== "free"}
                               onClick={() => choose(c.id, t)}
                               aria-pressed={!!on}
-                              aria-label={`${c.name}, ${minToHHMM(t)}${st === "free" ? `, ${formatVND((price ?? 0) * 2)} một giờ` : st === "past" ? ", đã qua" : ", đã có người"}`}
+                              aria-label={`${c.name}, ${minToHHMM(t)}${st === "free" ? `, ${formatVND((price ?? 0) * 2)} một giờ` : st === "past" ? ", đã qua" : st === "unpriced" ? ", chưa có giá" : ", đã có người"}`}
                               className={cx(
                                 "w-full h-9 rounded-[6px] text-[12px] num transition",
-                                on ? "bg-accent text-white font-medium" : st === "free" ? "bg-surface border border-control hover:border-ink hover:bg-accent-pale" : st === "mine" ? "bg-[#cfe9d9] text-[#0b4a2a]" : st === "past" ? "bg-raised text-faint/60" : "bg-[repeating-linear-gradient(135deg,#dfe5da_0_3px,#eef2ea_3px_6px)] cursor-not-allowed",
+                                on ? "bg-accent text-white font-medium" : st === "free" ? "bg-surface border border-control hover:border-ink hover:bg-accent-pale" : st === "mine" ? "bg-[#cfe9d9] text-[#0b4a2a]" : st === "past" || st === "unpriced" ? "bg-raised text-faint/60" : "bg-[repeating-linear-gradient(135deg,#dfe5da_0_3px,#eef2ea_3px_6px)] cursor-not-allowed",
                               )}
                             >
                               {on ? minToHHMM(t) : st === "mine" ? "Của bạn" : ""}
@@ -267,7 +242,8 @@ export function VenueDetail({ slug }: { slug: string }) {
               </table>
             </div>
           </div>
-          <p className="text-[13px] text-faint mt-2">Chạm một ô để chọn 1 giờ, chạm ô kế tiếp để kéo dài thêm 30 phút.</p>
+          {!bands(dayType).length && <p className="mt-3 text-[15px]">{dayType === "weekend" ? "Sân chưa có giá thứ 7, chủ nhật." : "Sân chưa có giá thứ 2 đến thứ 6."} Bạn hỏi thẳng sân nhé.</p>}
+          {bands(dayType).length > 0 && <p className="text-[13px] text-faint mt-2">Chạm một ô để chọn 1 giờ, chạm ô kế tiếp để kéo dài thêm 30 phút.</p>}
         </section>
         </>}
       </div>
@@ -281,8 +257,8 @@ export function VenueDetail({ slug }: { slug: string }) {
         <div className="rounded-card bg-surface border border-line shadow-[0_8px_30px_rgba(16,35,26,.14)] p-3">
           {!priced ? (
             hasContact(v) ? <div className="flex gap-2">
-              <a href={zaloHref(v)} target="_blank" rel="noreferrer" className={cx(zaloBtn, "flex-1")}><MessageCircle size={17} />Hỏi giá qua Zalo</a>
-              <a href={telHref(v)} className={btn.ghost} aria-label={`Gọi ${v.phone || v.zalo}`}><Phone size={16} />Gọi</a>
+              {hasZalo(v) && <a href={zaloHref(v)} target="_blank" rel="noreferrer" className={cx(zaloBtn, "flex-1")}><MessageCircle size={17} />Hỏi giá qua Zalo</a>}
+              <a href={telHref(v)} className={cx(hasZalo(v) ? btn.ghost : cx(btn.primary, "flex-1"))} aria-label={`Gọi ${v.phone || v.zalo}`}><Phone size={16} />{hasZalo(v) ? "Gọi" : "Gọi hỏi giá"}</a>
             </div> : <Link href={`/lien-he/?san=${v.slug}`} className={cx(btn.primary, "w-full")}><MessageCircle size={17} />Hỏi admin về sân này</Link>
           ) : sel && total !== null ? (
             <div className="flex items-center gap-3">
@@ -309,22 +285,17 @@ export function VenueDetail({ slug }: { slug: string }) {
     return (
       <>
         <h2 id={id} className="text-lg font-bold text-ink">
-          {hasContact(v!) ? "Chưa có giá" : "Chưa có giá và số liên hệ"}
+          {hasContact(v!) ? "Chưa có giá" : "Chưa có giá và số điện thoại"}
         </h2>
         {hasContact(v!) ? <>
-          <p className="mt-2 font-semibold text-ink">Liên hệ trực tiếp chủ sân để hỏi giá và giờ trống.</p>
-          <p className="num mt-4 text-[24px] font-bold">{v!.zalo || v!.phone}</p>
-          <div className="mt-3 grid gap-2">
-            <a href={zaloHref(v!)} target="_blank" rel="noreferrer" className={zaloBtn}><MessageCircle size={17} />Nhắn Zalo</a>
-            <a href={telHref(v!)} className={btn.ghost}><Phone size={16} />Gọi {v!.phone || v!.zalo}</a>
-            <a href={directionsHref(v!)} target="_blank" rel="noreferrer" className={btn.ghost}><Navigation size={16} />Xem vị trí trên Maps</a>
+          <p className="mt-2 text-ink">Gọi hoặc nhắn sân để hỏi giá và giờ trống.</p>
+          <div className="mt-4 grid gap-2">
+            {hasZalo(v!) && <a href={zaloHref(v!)} target="_blank" rel="noreferrer" className={zaloBtn}><MessageCircle size={17} />Nhắn Zalo</a>}
+            <a href={telHref(v!)} className={cx(btn.ghost, "num")}><Phone size={16} />Gọi {formatPhone(v!.phone || v!.zalo || "")}</a>
           </div>
         </> : <>
-          <p className="mt-2 font-bold text-ink">Sân hiện chưa có bảng giá và số điện thoại liên hệ.</p>
-          <div className="mt-4 grid gap-2">
-            <Link href={`/lien-he/?san=${v!.slug}`} className={cx(btn.primary, "w-full")}><MessageCircle size={17} />Nhắn admin hỏi sân</Link>
-            <a href={directionsHref(v!)} target="_blank" rel="noreferrer" className={cx(btn.ghost, "w-full")}><Navigation size={16} />Xem vị trí trên Maps</a>
-          </div>
+          <p className="mt-2 text-ink">Nhắn admin để được hỏi giúp.</p>
+          <Link href={`/lien-he/?san=${v!.slug}`} className={cx(btn.primary, "mt-4 w-full")}><MessageCircle size={17} />Nhắn admin</Link>
         </>}
       </>
     );

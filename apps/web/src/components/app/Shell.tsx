@@ -7,19 +7,20 @@ import { useStore } from "@/lib/store";
 import { Live } from "@/components/Live";
 import { FlowBar } from "@/components/app/Flow";
 import { SafetyMonitor } from "@/components/app/SafetyMonitor";
+import { SAFETY_ALERT } from "@/lib/safety";
 import { ChatBot, ChatButton } from "@/components/ChatBot";
 import { Avatar, Mark, Toaster, cx } from "@/components/ui";
 
 const PLAYER = [
   { href: "/san/", label: "Tìm sân", icon: MapPin },
-  { href: "/keo/", label: "Tuyển kèo", icon: Users },
+  { href: "/keo/", label: "Tìm kèo", icon: Users },
   { href: "/nhom/", label: "Nhóm chat", short: "Nhóm", icon: MessagesSquare },
   { href: "/lich-cua-toi/", label: "Lịch của tôi", short: "Lịch", icon: CalendarDays },
 ];
 // On the wide sidebar only; phones reach these from the step bar, the game list and the account screen.
 const PLAY = [
   { href: "/nguoi-choi/", label: "Tìm người chơi", icon: UserSearch },
-  { href: "/tu-danh-gia/", label: "Hồ sơ chơi", icon: IdCard },
+  { href: "/tu-danh-gia/", label: "Hồ sơ của tôi", icon: IdCard },
 ];
 const OWNER = [
   { href: "/quan-ly/", label: "Tổng quan", icon: LayoutGrid },
@@ -58,10 +59,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       href={href}
       aria-current={isOn(href) ? "page" : undefined}
       className={cx(
-        "flex items-center gap-2.5 h-9 px-3 rounded-[10px] text-[15px] transition",
+        "flex items-center gap-2.5 h-10 px-3 rounded-ctl text-[15px] transition",
         admin
           ? isOn(href) ? "bg-white/12 text-white font-medium" : "text-[#b8c9bf] hover:text-white hover:bg-white/8"
-          : isOn(href) ? "bg-[#e5ebe1] text-ink font-medium" : "text-muted hover:text-ink hover:bg-[#ebf0e7]",
+          : isOn(href) ? "bg-ink text-white font-medium" : "text-muted hover:text-ink hover:bg-[#f4f6f2]",
       )}
     >
       <Icon size={17} strokeWidth={1.6} />
@@ -76,16 +77,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const Brand = ({ dark }: { dark?: boolean }) => (
     <Link href={admin ? "/quan-ly/" : "/san/"} className="flex items-center gap-2.5 min-w-0">
-      <Mark size={26} fg={dark ? "#3cc46e" : undefined} bg={dark ? "#0f2f23" : "#f3f6f0"} />
+      <Mark size={26} fg={dark ? "#3cc46e" : undefined} bg={dark ? "#0f2f23" : "#ffffff"} />
       <span className="min-w-0 leading-tight">
         <span className="block font-semibold tracking-[-0.02em] truncate">{BRAND}</span>
-        <span className={cx("block text-[12px] font-semibold", admin ? "text-[#b7a4f5]" : "text-accent")}>{admin ? "Khu quản lý sân" : "App người chơi"}</span>
+        {admin && <span className="block text-[12px] font-semibold text-white/75">Khu quản lý sân</span>}
       </span>
     </Link>
   );
 
   return (
-    <div className={cx("min-h-dvh lg:grid lg:grid-cols-[256px_1fr]", admin && "bg-[#f4f2fb]")}>
+    <div className={cx("min-h-dvh lg:grid lg:grid-cols-[256px_1fr]", admin && "bg-ground")}>
       <aside className={cx("hidden lg:flex flex-col sticky top-0 h-dvh px-3 py-5", admin ? "bg-night text-white" : "border-r border-line")}>
         <div className="px-3 mb-7">
           <Brand dark={admin} />
@@ -103,12 +104,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <NavLink key={n.href} {...n} badge={n.href === "/nhom/" ? unreadChats : undefined} />
             ))}
             <NavLink href="/thong-bao/" label="Thông báo" icon={Bell} badge={unread} />
-            <ChatButton label="Hỏi đáp" className="text-muted hover:text-ink hover:bg-[#ebf0e7]" />
+            <ChatButton label="Hỏi đáp" className="text-muted hover:text-ink hover:bg-[#f4f6f2]" />
             <NavLink href="/lien-he/" label="Liên hệ admin" icon={LifeBuoy} />
           </nav>
         )}
         {switchTo && (
-          <Link href={switchTo.href} className={cx("mt-8 mx-1 flex items-center justify-between rounded-[12px] px-3 py-2.5 text-[14px] font-medium", admin ? "bg-white/8 text-white hover:bg-white/12" : "bg-[#efeafc] text-[#4b2fb0] hover:bg-[#e6defb]")}>
+          <Link href={switchTo.href} className={cx("mt-8 mx-1 flex items-center justify-between rounded-card px-3 py-2.5 text-[14px] font-medium", admin ? "bg-white/8 text-white hover:bg-white/12" : "bg-[#efeafc] text-[#4b2fb0] hover:bg-[#e6defb]")}>
             {switchTo.label}
             <span aria-hidden="true">→</span>
           </Link>
@@ -118,7 +119,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ← Trang giới thiệu
           </Link>
           {me ? (
-            <Link href="/tai-khoan/" className={cx("flex items-center gap-2.5 p-2 rounded-[12px]", admin ? "hover:bg-white/8" : "hover:bg-[#ebf0e7]", isOn("/tai-khoan/") && !admin && "bg-[#e5ebe1]")}>
+            <Link href="/tai-khoan/" className={cx("flex items-center gap-2.5 p-2 rounded-card", admin ? "hover:bg-white/8" : "hover:bg-[#f4f6f2]", isOn("/tai-khoan/") && !admin && "bg-[#e4e9de]")}>
               <Avatar id={me.id} size={34} />
               <span className="min-w-0">
                 <span className="block text-[15px] font-medium truncate">{me.name}</span>
@@ -156,7 +157,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {mobile.map(({ href, label, icon: Icon, ...rest }) => {
           const on = isOn(href);
           return (
-            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx("relative flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] transition active:scale-95", admin ? (on ? "text-white font-semibold" : "text-[#8fa89a]") : on ? "text-ink font-semibold" : "text-faint")}>
+            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx("relative flex flex-col items-center justify-center gap-0.5 h-16 text-[12px] transition active:scale-95", admin ? (on ? "text-white font-semibold" : "text-[#8fa89a]") : on ? "text-ink font-semibold" : "text-faint")}>
               {on && <span aria-hidden="true" className={cx("absolute top-0 h-[3px] w-8 rounded-b-full", admin ? "bg-bib" : "bg-accent")} />}
               <span className="relative">
                 <Icon size={21} strokeWidth={on ? 2.1 : 1.6} />
@@ -172,7 +173,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
       <Live />
-      <SafetyMonitor />
+      {SAFETY_ALERT && <SafetyMonitor />}
       <Toaster />
       {!admin && <ChatBot inApp />}
     </div>

@@ -9,7 +9,7 @@ import { formatVND } from "@/lib/money";
 import { minToHHMM } from "@/lib/pricing";
 import { useStore, type BookingStatus } from "@/lib/store";
 import { vietQrPayload } from "@/lib/vietqr";
-import { venueHref } from "@/lib/venue";
+import { bookableCourts, venueHref } from "@/lib/venue";
 import { BackLink, Empty, Pill, Qr, ScreenSkeleton, btn, card, cx, useHydrated, useNow, useToast } from "@/components/ui";
 
 export const STATUS: Record<BookingStatus, { label: string; tone: "ok" | "warn" | "bad" | "info" | "neutral" }> = {
@@ -34,7 +34,7 @@ export function BookingDetail() {
   if (!b) return <Empty title="Không tìm thấy lượt đặt" action={<Link className={btn.primary} href="/lich-cua-toi/">Xem lịch của tôi</Link>} />;
   const v = venueBySlug(b.venueSlug, custom);
   if (!v) return <Empty title="Sân này không còn trên trang" action={<Link className={btn.primary} href="/san/">Tìm sân khác</Link>} />;
-  const court = v.courts.find((c) => c.id === b.courtId);
+  const court = bookableCourts(v).find((c) => c.id === b.courtId);
   const left = Math.max(0, b.expiresAt - now);
   const status: BookingStatus = b.status === "held" && left === 0 ? "expired" : b.status;
   const mm = String(Math.floor(left / 60000)).padStart(2, "0");

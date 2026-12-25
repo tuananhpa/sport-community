@@ -22,7 +22,8 @@ export default function Privacy() {
             "Thông tin tài khoản: tên hiển thị, số điện thoại và mật khẩu (mật khẩu luôn được mã hóa an toàn, không ai có thể đọc lại).",
             "Hồ sơ thể thao: môn chơi, trình độ, vị trí, điểm mạnh và tối đa 3 khu vực bạn ưu tiên.",
             "Hoạt động trên trang: các kèo bạn mở hoặc tham gia, lịch đặt sân, tin nhắn trong nhóm chat, bình chọn và tin nhắn hỗ trợ gửi admin.",
-            "Vị trí định vị (chỉ khi bạn cho phép): dùng để tìm sân gần bạn và chạy tính năng theo dõi an toàn khi bạn bật chế độ gửi cảnh báo cho người thân. Nếu không bật, chúng tôi không theo dõi vị trí của bạn.",
+            "Câu hỏi trong mục Hỏi đáp: được gửi tới một dịch vụ trả lời tự động bằng AI và người phụ trách để trả lời bạn. Đừng gửi mật khẩu hay số thẻ ở đó.",
+            "Vị trí định vị (chỉ khi bạn cho phép): dùng để tìm sân gần bạn. Chúng tôi không theo dõi bạn đi đâu.",
             "Chúng tôi không thu thập thông tin thẻ ngân hàng, số tài khoản hay mã xác nhận ngân hàng của bạn.",
           ],
         },
@@ -30,15 +31,14 @@ export default function Privacy() {
           h: "3. Chúng tôi dùng thông tin vào việc gì",
           p: [
             "Giúp bạn tìm sân, tìm kèo, ghép người chơi đúng vị trí, nhận thông báo lịch chơi và nhắn tin nhóm.",
-            "Hỗ trợ gửi cảnh báo kèm tọa độ tới số điện thoại người thân mà bạn đã tự cài đặt khi phát hiện tín hiệu định vị bất thường trong giờ chơi.",
             "Ngăn chặn hành vi quấy rối, giả mạo, spam kèo và bảo vệ an toàn cho cộng đồng người chơi.",
           ],
         },
         {
           h: "4. Ai có thể xem thông tin của bạn",
           p: [
-            "Người chơi khác: thấy tên, khu vực ưu tiên, trình độ, vị trí và điểm mạnh trên hồ sơ của bạn. Riêng số điện thoại chỉ hiện trên hồ sơ khi bạn tự đánh dấu chọn cho phép hiển thị.",
-            "Chủ kèo: khi bạn tạo kèo làm chủ kèo, số điện thoại của bạn được hiển thị công khai trong kèo đó để người tham gia tiện liên hệ.",
+            "Người chơi khác: thấy tên, khu vực ưu tiên, trình độ, vị trí và điểm mạnh trên hồ sơ của bạn. Số điện thoại chỉ hiện trên hồ sơ khi bạn tự đánh dấu chọn cho phép hiển thị.",
+            "Người vào kèo của bạn: khi bạn làm chủ kèo, những người đã vào kèo đó thấy số điện thoại của bạn để liên hệ. Người chưa vào kèo không thấy.",
             "Chủ sân: thấy tên và số điện thoại của người đặt sân để xác nhận giờ chơi.",
             "Ban quản trị: chỉ xem thông tin khi cần hỗ trợ tài khoản, giải quyết khiếu nại, xử lý báo cáo vi phạm hoặc khi có yêu cầu hợp pháp từ cơ quan nhà nước có thẩm quyền.",
             "Chúng tôi cam kết không bán, cho thuê hoặc chia sẻ thông tin cá nhân của bạn cho mục đích quảng cáo trái phép.",
@@ -54,7 +54,7 @@ export default function Privacy() {
         {
           h: "6. Quyền của bạn đối với dữ liệu cá nhân",
           p: [
-            "Bạn có đầy đủ quyền được biết, xem lại, chỉnh sửa thông tin cá nhân, bật/tắt hiển thị số điện thoại, bật/tắt theo dõi vị trí an toàn và yêu cầu xóa tài khoản bất cứ lúc nào trong mục Tài khoản.",
+            "Bạn có đầy đủ quyền được biết, xem lại, chỉnh sửa thông tin cá nhân, bật/tắt hiển thị số điện thoại và yêu cầu xóa tài khoản bất cứ lúc nào trong mục Tài khoản.",
             "Nếu có thắc mắc hoặc yêu cầu liên quan đến dữ liệu cá nhân, bạn có thể nhắn trực tiếp cho ban quản trị tại mục Liên hệ admin.",
           ],
         },

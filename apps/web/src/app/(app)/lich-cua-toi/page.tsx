@@ -2,10 +2,11 @@
 import { useShallow } from "zustand/react/shallow";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, MessagesSquare, Navigation, UserCheck } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, MapPin, MessagesSquare, Navigation, Phone, UserCheck } from "lucide-react";
 import { SPORTS, sportById, venueBySlug } from "@/lib/data";
 import { formatDay, toISO, todayISO } from "@/lib/date";
 import { formatVND } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
 import { minToHHMM } from "@/lib/pricing";
 import { positionOf } from "@/lib/skills";
 import { useMyId, useStore, type Booking, type Match } from "@/lib/store";
@@ -157,14 +158,16 @@ function Calendar() {
   const dayEvents = byDate.get(selectedDay) ?? [];
   const activeEvent = dayEvents.find((e) => e.id === selectedEventId) ?? dayEvents[0] ?? null;
 
-  // Auto-scroll weekly time grid to morning/afternoon around earliest event or 07:00
+  // Opens at the first event of the week, or 07:00, and on a phone with today as the first column.
   useEffect(() => {
     if (view !== "week" || !gridRef.current) return;
     const weekEvs = days.flatMap((d) => byDate.get(d.iso) ?? []);
     const earliest = weekEvs.length ? Math.min(...weekEvs.map((e) => e.start)) : 7 * 60;
     const focusMin = Math.max(START_HOUR * 60, Math.min(earliest - 60, 16 * 60));
     gridRef.current.scrollTop = Math.max(0, ((focusMin - START_HOUR * 60) / 60) * HOUR_PX);
-  }, [view, days, byDate]);
+    const at = Math.max(0, days.findIndex((d) => d.iso === today));
+    gridRef.current.scrollLeft = (at * (gridRef.current.scrollWidth - 58)) / 7;
+  }, [view, days, byDate, today]);
 
   const shift = (delta: number) => {
     if (view === "week") {
@@ -251,7 +254,7 @@ function Calendar() {
                   role="tab"
                   aria-selected={view === "week"}
                   onClick={() => setView("week")}
-                  className={cx("h-8 rounded-[8px] px-3 transition", view === "week" ? "bg-surface text-ink shadow-sm font-semibold" : "text-muted hover:text-ink")}
+                  className={cx("h-8 rounded-ctl px-3 transition", view === "week" ? "bg-surface text-ink shadow-sm font-semibold" : "text-muted hover:text-ink")}
                 >
                   Tuần
                 </button>
@@ -260,7 +263,7 @@ function Calendar() {
                   role="tab"
                   aria-selected={view === "month"}
                   onClick={() => setView("month")}
-                  className={cx("h-8 rounded-[8px] px-3 transition", view === "month" ? "bg-surface text-ink shadow-sm font-semibold" : "text-muted hover:text-ink")}
+                  className={cx("h-8 rounded-ctl px-3 transition", view === "month" ? "bg-surface text-ink shadow-sm font-semibold" : "text-muted hover:text-ink")}
                 >
                   Tháng
                 </button>
@@ -282,7 +285,7 @@ function Calendar() {
               <div className="min-w-[680px]">
                 {/* Sticky 7-day header */}
                 <div className="sticky top-0 z-20 grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-line bg-surface">
-                  <div className="border-r border-line py-2.5 text-center text-[11px] font-medium text-faint">Giờ</div>
+                  <div className="sticky left-0 z-10 border-r border-line bg-surface py-2.5 text-center text-[11px] font-medium text-faint">Giờ</div>
                   {days.map((d) => {
                     const isToday = d.iso === today;
                     const isSel = d.iso === selectedDay;
@@ -375,7 +378,7 @@ function Calendar() {
                                 borderLeft: `4px solid ${pal.border}`,
                               }}
                               className={cx(
-                                "absolute z-[5] flex flex-col overflow-hidden rounded-[8px] px-2 py-1 text-left shadow-sm transition hover:brightness-95",
+                                "absolute z-[5] flex flex-col overflow-hidden rounded-ctl px-2 py-1 text-left shadow-sm transition hover:brightness-95",
                                 isActive && "ring-2 ring-ink shadow-md z-[8]",
                               )}
                             >
@@ -496,7 +499,7 @@ function Calendar() {
                   const m = activeEvent.match;
                   const v = m.venueSlug ? venueBySlug(m.venueSlug, custom) : undefined;
                   return (
-                    <div className="rounded-[16px] border border-line bg-raised/60 p-4 space-y-3">
+                    <div className="rounded-card border border-line bg-raised/60 p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <SportChip id={m.sport} size="md" />
                         <Pill tone={activeEvent.myStatus === "waitlist" ? "warn" : "ok"}>
@@ -513,11 +516,17 @@ function Calendar() {
                           <UserCheck size={15} className="text-accent" />
                           <span>Vị trí của bạn: <b className="font-semibold text-ink">{activeEvent.myPos ?? (activeEvent.isHost ? "Chủ kèo" : "Chưa chọn vị trí")}</b></span>
                         </p>
+                        {!activeEvent.isHost && m.hostPhone && (
+                          <p className="flex items-center gap-2">
+                            <Phone size={15} className="text-muted" />
+                            <span>Chủ kèo: <a href={`tel:${m.hostPhone.replace(/\D/g, "")}`} className="num font-semibold text-accent">{formatPhone(m.hostPhone)}</a></span>
+                          </p>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Link href={matchHref(m)} className={cx(btn.primary, "flex-1 h-10 text-[14px]")}>Xem kèo</Link>
                         <Link href={`/nhom/xem/?id=${m.chatId}`} prefetch={false} className={cx(btn.ghost, "h-10 px-3 text-[14px]")}><MessagesSquare size={15} />Nhóm chat</Link>
-                        {v && <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={cx(btn.ghost, "h-10 px-3 text-[14px]")}><Navigation size={15} />Maps</a>}
+                        {v && <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={cx(btn.ghost, "h-10 px-3 text-[14px]")}><Navigation size={15} />Chỉ đường</a>}
                       </div>
                     </div>
                   );
@@ -528,7 +537,7 @@ function Calendar() {
                   const v = venueBySlug(b.venueSlug, custom);
                   const st = b.status === "held" && b.expiresAt < Date.now() ? "expired" : b.status;
                   return (
-                    <div className="rounded-[16px] border border-line bg-raised/60 p-4 space-y-3">
+                    <div className="rounded-card border border-line bg-raised/60 p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full bg-night px-3 py-1 text-[13px] font-medium text-white">Đặt sân</span>
                         <Pill tone={STATUS[st].tone}>{STATUS[st].label}</Pill>
@@ -540,7 +549,7 @@ function Calendar() {
                       <p className="num text-[14px]"><b>{minToHHMM(b.start)}–{minToHHMM(b.start + b.slots * 30)}</b> · {formatVND(b.total)}</p>
                       <div className="flex gap-2">
                         <Link href={`/dat-san/?id=${b.id}`} className={cx(btn.primary, "flex-1 h-10 text-[14px]")}>Chi tiết đặt sân</Link>
-                        {v && <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={cx(btn.ghost, "h-10 px-3 text-[14px]")}><Navigation size={15} />Maps</a>}
+                        {v && <a href={directionsHref(v)} target="_blank" rel="noreferrer" className={cx(btn.ghost, "h-10 px-3 text-[14px]")}><Navigation size={15} />Chỉ đường</a>}
                       </div>
                     </div>
                   );

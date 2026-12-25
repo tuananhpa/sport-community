@@ -1,1 +1,1 @@
-export { OsmSpotMap as GoogleMap, directionsHref, osmHref, type Spot } from "./OsmMap";
+export { OsmSpotMap as GoogleMap, directionsHref, type Spot } from "./OsmMap";

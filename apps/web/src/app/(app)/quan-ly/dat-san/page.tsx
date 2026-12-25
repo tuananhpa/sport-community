@@ -34,8 +34,8 @@ function OwnerBookings() {
       <Title action={tab === "pending" && rows.length > 1 ? <button className={btn.accent} onClick={async () => { for (const b of rows) if (!(await act("confirm-booking", { id: b.id })).ok) return; toast(`Đã xác nhận ${rows.length} lượt`); }}>Xác nhận {rows.length} lượt</button> : undefined}>Khách đặt sân</Title>
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 sm:grid sm:auto-cols-fr sm:grid-flow-col" role="tablist" aria-label="Trạng thái">
         {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={cx("shrink-0 h-[61px] min-w-[132px] px-3 rounded-[12px] border text-left transition", tab === t.key ? "border-accent border-[1.5px] bg-accent-pale" : "bg-surface border-line hover:border-control")}>
-            <span className="block text-[13px] text-muted">{t.label}</span>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={cx("h-[61px] min-w-[106px] flex-1 px-2.5 sm:px-3 rounded-card border text-left transition", tab === t.key ? "border-accent border-[1.5px] bg-accent-pale" : "bg-surface border-line hover:border-control")}>
+            <span className="block whitespace-nowrap text-[13px] text-muted">{t.label}</span>
             <span className="block font-semibold num">{count(t.key)}</span>
           </button>
         ))}

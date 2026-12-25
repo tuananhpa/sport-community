@@ -16,10 +16,11 @@ function MyVenues() {
       <ul className="grid gap-4 sm:grid-cols-2">
         {venues.map((v) => (
           <li key={v.slug} className={cx(card, "overflow-hidden flex")}>
-            <img src={thumb(v.photos[0])} alt="" width={160} height={160} className="w-[120px] sm:w-[150px] object-cover bg-line" />
+            <img src={thumb(v.photos[0])} alt="" width={160} height={160} className="w-[120px] shrink-0 object-cover sm:w-[150px] bg-line" />
             <div className="p-4 flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2"><p className="font-semibold leading-snug">{v.name}</p><SportChip id={v.sport} /></div>
-              <p className="text-[14px] text-muted">{v.district} · {v.courts.length} sân con · {hasPrice(v) ? `từ ${formatVND(minPrice(v)!)}` : hasContact(v) ? "chưa có giá, khách hỏi qua Zalo" : "chưa có giá"}</p>
+              <SportChip id={v.sport} />
+              <p className="mt-1 text-[17px] font-semibold leading-snug">{v.name}</p>
+              <p className="text-[14px] text-muted">{v.district} · {v.courts.length > 0 && `${v.courts.length} sân con · `}{hasPrice(v) ? `từ ${formatVND(minPrice(v)!)}` : hasContact(v) ? "chưa có giá, khách hỏi qua Zalo" : "chưa có giá"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {v.status === "pending_review" ? <Pill tone="warn">Chờ admin duyệt</Pill> : v.status === "hidden" ? <Pill tone="neutral">Đang ẩn</Pill> : <Pill tone="ok">Đang hiển thị</Pill>}
                 <Link href={venueHref(v)} className="text-[14px] font-medium text-accent">Xem trang</Link>

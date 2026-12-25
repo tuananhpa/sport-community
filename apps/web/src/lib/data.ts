@@ -35,6 +35,8 @@ export type Venue = {
   amenities: string[];
   open: number; // minutes
   close: number;
+  /** Nobody has told us the hours: open/close only keep the booking table working, and no page shows them. */
+  noHours?: boolean;
   phone: string;
   /** Only when the Zalo number differs from `phone`. */
   zalo?: string;
@@ -43,6 +45,7 @@ export type Venue = {
   depositPercent: number;
   cancelPolicy: string;
   bank?: { bin: string; account: string; holder: string };
+  /** Empty = nobody has told us how many there are. */
   courts: Court[];
   /** Empty = the owner has not published prices: the site shows the phone and Zalo instead, and nothing can be held online. */
   rules: PriceRule[];
@@ -53,17 +56,20 @@ export type Venue = {
   sample?: boolean;
 };
 
-const CRAWLED: Venue[] = (crawledVenues as Array<Omit<Venue, "sport"> & { sport: SportId }>).map((v) => ({
+/** The file holds only what is known about each place. What is not known stays empty; nothing is filled in to look complete. */
+type Known = Pick<Venue, "slug" | "name" | "district" | "address" | "lat" | "lng" | "photos" | "open" | "close" | "phone" | "noHours"> & { sport: SportId; city: string; batch?: number };
+const CRAWLED: Venue[] = (crawledVenues as Known[]).map(({ batch: _, ...v }) => ({
   ...v,
-  courts: v.courts?.length
-    ? v.courts
-    : [
-        { id: `${v.slug.slice(0, 14)}-1`, name: "Sân 1" },
-        { id: `${v.slug.slice(0, 14)}-2`, name: "Sân 2" },
-      ],
+  description: "", amenities: [], courts: [], rules: [], ownerId: "", holdMinutes: 10, depositPercent: 0,
+  cancelPolicy: "Liên hệ trực tiếp chủ sân để xác nhận giờ trống và chính sách đổi giờ.",
 }));
 
 export const VENUES: Venue[] = CRAWLED;
+/** Found in the second search. A running site takes in only these, so venues its admin deleted stay deleted. */
+export const SECOND_BATCH: ReadonlySet<string> = new Set((crawledVenues as Known[]).filter((v) => v.batch === 2).map((v) => v.slug));
+
+/** Shown on the home page, one per sport. Pick places whose own photos show the court. */
+export const HOME_PICKS = ["tbg-arena-san-bong-da-co-nhan-tao-hcm-9205", "dk-pickleball-club-hcm-7361", "san-cau-long-an-khanh-hcm-2740", "san-tennis-nhat-nguyet-hcm-5120"];
 
 export const venueBySlug = (slug: string, list: Venue[] = VENUES) => list.find((v) => v.slug === slug);
 /** Lowest hourly price, or null while the venue has no published prices. */
