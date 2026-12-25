@@ -6,6 +6,7 @@
   "main": "worker/index.ts",
   "durable_objects": { "bindings": [{ "name": "OTP", "class_name": "OtpGate" }, { "name": "DESK", "class_name": "Desk" }, { "name": "SITE", "class_name": "Site" }] },
   "migrations": [{ "tag": "otp-1", "new_sqlite_classes": ["OtpGate"] }, { "tag": "desk-1", "new_sqlite_classes": ["Desk"] }, { "tag": "site-1", "new_sqlite_classes": ["Site"] }],
+  "vars": { "SUPABASE_URL": "https://fzjufpoouopqqdwaweqh.supabase.co" },
   "triggers": { "crons": ["0 0 */3 * *"] },
   "assets": {
     "binding": "ASSETS",

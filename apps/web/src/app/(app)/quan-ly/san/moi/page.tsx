@@ -10,7 +10,7 @@ import { minToHHMM } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 import { GoogleMap, type Spot } from "@/components/app/GoogleMap";
 import { RequireOwner } from "@/components/app/owner";
-import { formatPhone, normalizePhone } from "@/lib/phone";
+import { formatPhone, normalizeContact, normalizePhone } from "@/lib/phone";
 import { thumb } from "@/lib/venue";
 import { BackLink, Segmented, btn, card, cx, field, useToast } from "@/components/ui";
 
@@ -73,7 +73,7 @@ function Wizard() {
 
   const check = (): string => {
     if (step === 0 && d.name.trim().length < 4) return "Nhập tên sân, ít nhất 4 ký tự.";
-    if (step === 0 && !normalizePhone(d.phone)) return "Số điện thoại chưa đúng, ví dụ 0903 214 615.";
+    if (step === 0 && !normalizeContact(d.phone)) return "Số điện thoại chưa đúng, ví dụ 0903 214 615 hoặc 028 3811 2233.";
     if (step === 0 && d.zalo.trim() && !normalizePhone(d.zalo)) return "Số Zalo chưa đúng. Để trống nếu trùng số điện thoại.";
     if (step === 1 && d.address.trim().length < 6) return "Nhập địa chỉ đầy đủ (số nhà, đường, phường).";
     if (step === 1 && d.pin.trim() && !parsePin(d.pin, d.district)) return `Tọa độ chưa đúng hoặc không nằm ở ${d.district}. Chép lại từ Google Maps, hoặc để trống.`;
@@ -107,7 +107,7 @@ function Wizard() {
       amenities: d.amenities,
       open: d.open,
       close: d.close,
-      phone: formatPhone(normalizePhone(d.phone)!),
+      phone: formatPhone(normalizeContact(d.phone)!),
       zalo: d.zalo.trim() ? formatPhone(normalizePhone(d.zalo)!) : undefined,
       holdMinutes: d.holdMinutes,
       depositPercent: d.depositPercent,

@@ -180,7 +180,7 @@ function CreateMatch() {
         </div>
         <div>
           <p className="text-[15px] font-medium mb-1.5">Ai thấy kèo</p>
-          <Segmented label="Ai thấy kèo" value={visibility} onChange={setVisibility} options={[{ value: "public", label: "Mọi người" }, { value: "private", label: "Chỉ người được gửi" }]} />
+          <Segmented label="Ai thấy kèo" value={visibility} onChange={setVisibility} options={[{ value: "public", label: "Mọi người" }, { value: "private", label: "Ai có đường dẫn" }]} />
         </div>
         <div><Label htmlFor="nt">Ghi chú</Label><textarea id="nt" value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="Áo màu gì, mang gì, luật chơi…" className={cx(field, "h-auto py-2.5")} /></div>
         <p className="text-[15px]">Người vào kèo sẽ thấy số điện thoại của bạn để liên hệ.</p>

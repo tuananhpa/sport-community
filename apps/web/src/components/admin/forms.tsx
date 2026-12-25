@@ -118,7 +118,7 @@ export function MatchForm({ m, onClose }: { m?: Match; onClose: () => void }) {
       <Text label="Nhiều nhất bao nhiêu người" type="number" value={d.max} onChange={(x) => up({ max: +x })} />
       <div className="sm:col-span-2"><p className="mb-1.5 text-[15px] font-medium">Vị trí còn thiếu</p><ul className="flex flex-wrap gap-2">{SKILLS[d.sport].positions.map((p) => { const n = d.needs.find((x) => x.pos === p.id)?.count ?? 0; return <li key={p.id} className="flex items-center rounded-full bg-raised"><button type="button" aria-label={`Bớt ${p.name}`} disabled={!n} onClick={() => need(p.id, -1)} className="grid size-11 place-items-center disabled:opacity-30">−</button><span className="px-1 text-[15px]">{positionOf(d.sport, p.id)!.name} <b className="num">{n}</b></span><button type="button" aria-label={`Thêm ${p.name}`} onClick={() => need(p.id, 1)} className="grid size-11 place-items-center">+</button></li>; })}</ul></div>
       <Text label="Phí mỗi người, đồng" type="number" value={d.fee} onChange={(x) => up({ fee: +x })} />
-      <Pick label="Ai thấy kèo" value={d.visibility} onChange={(x) => up({ visibility: x as typeof d.visibility })} options={[["public", "Mọi người"], ["private", "Chỉ người được gửi"]]} />
+      <Pick label="Ai thấy kèo" value={d.visibility} onChange={(x) => up({ visibility: x as typeof d.visibility })} options={[["public", "Mọi người"], ["private", "Ai có đường dẫn"]]} />
       <Area label="Ghi chú" value={d.note} onChange={(note) => up({ note })} />
       {m && <Tick label={m.cancelled ? "Kèo đã hủy" : "Hủy kèo và báo cho người tham gia"} on={d.cancelled} onChange={(x) => up({ cancelled: m.cancelled || x })} />}
     </Editor>

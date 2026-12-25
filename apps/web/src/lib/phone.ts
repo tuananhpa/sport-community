@@ -18,6 +18,12 @@ export function normalizePhone(raw: string): string | null {
   return /^0\d{9}$/.test(d) && carrierOf(d) ? d : null;
 }
 
+/** A venue may be reached on a landline too: 028, 024, 0251… */
+export const normalizeContact = (raw: string): string | null => {
+  const d = raw.replace(/\D/g, "").replace(/^(?:00)?84(?=2)/, "0");
+  return normalizePhone(raw) ?? (/^02\d{8,9}$/.test(d) ? d : null);
+};
+
 /** The network a prefix was issued to. Numbers can be ported, so show it as the prefix, never as the current network. */
 export function carrierOf(phone: string): string | null {
   const p = phone.slice(0, 3);

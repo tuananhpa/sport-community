@@ -27,11 +27,12 @@ export function BookingDetail() {
   const now = useNow();
   const b = useStore((s) => s.bookings.find((x) => x.id === id));
   const custom = useStore((s) => s.venues);
+  const me = useStore((s) => s.me?.id);
   const act = useStore((s) => s.act);
   const cancel = () => confirm("Hủy giờ đặt này?") && act("cancel-booking", { id: b!.id, reason: "Người đặt hủy" });
   const toast = useToast((s) => s.show);
   if (!hydrated) return <ScreenSkeleton />;
-  if (!b) return <Empty title="Không tìm thấy lượt đặt" action={<Link className={btn.primary} href="/lich-cua-toi/">Xem lịch của tôi</Link>} />;
+  if (!b || !me || (b.userId !== me && venueBySlug(b.venueSlug, custom)?.ownerId !== me)) return <Empty title="Không tìm thấy lượt đặt" action={<Link className={btn.primary} href="/lich-cua-toi/">Xem lịch của tôi</Link>} />;
   const v = venueBySlug(b.venueSlug, custom);
   if (!v) return <Empty title="Sân này không còn trên trang" action={<Link className={btn.primary} href="/san/">Tìm sân khác</Link>} />;
   const court = bookableCourts(v).find((c) => c.id === b.courtId);

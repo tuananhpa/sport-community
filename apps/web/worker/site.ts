@@ -8,6 +8,7 @@ import { bookableCourts, cleanAddress, cleanDescription } from "../src/lib/venue
 import { FEATURES } from "../src/lib/features";
 import { rsvp, type Member } from "../src/lib/match";
 import { looksFake, normalizePhone } from "../src/lib/phone";
+import { SAFETY_ALERT } from "../src/lib/safety";
 import { INSIDE, insideUrl } from "./cloudinary";
 import { isEmail } from "./notify";
 import { Outbox, syncReady, type SyncEnv } from "./sync";
@@ -319,7 +320,7 @@ export class SiteDb {
     const bookings = this.all("SELECT data FROM bookings WHERE date>=? ORDER BY date DESC LIMIT 1500", this.today(-60)).map((r) => JSON.parse(r.data as string) as Booking)
       .filter((b) => (u && b.userId === me) || owned.has(b.venueSlug) || (b.date >= this.today() && (b.status === "pending" || b.status === "confirmed" || b.status === "held")))
       // Other people's bookings only say that the hour is gone.
-      .map((b) => ((u && b.userId === me) || owned.has(b.venueSlug) ? b : { id: b.id, venueSlug: b.venueSlug, courtId: b.courtId, date: b.date, start: b.start, slots: b.slots, status: b.status, expiresAt: b.expiresAt, total: 0, deposit: 0, createdAt: 0, userId: null, payCode: "", source: "app" as const }));
+      .map((b) => ((u && b.userId === me) || owned.has(b.venueSlug) ? b : { id: `x-${tagOf(b.id)}`, venueSlug: b.venueSlug, courtId: b.courtId, date: b.date, start: b.start, slots: b.slots, status: b.status, expiresAt: b.expiresAt, total: 0, deposit: 0, createdAt: 0, userId: null, payCode: "", source: "app" as const }));
     const listed = this.all<User>("SELECT * FROM users WHERE open=1 AND banned=0 AND data LIKE '%\"positions\"%' ORDER BY seen DESC LIMIT 300").filter((x) => x.id !== me && (!sms || x.verified));
     const people = new Map(listed.map((x) => [x.id, this.person(x, true)]));
     const named = new Set([...matches.flatMap((m) => [m.hostId, ...m.members.map((x) => x.userId), ...(m.invited ?? []).map((x) => x.userId)]), ...chats.flatMap((c) => c.memberIds), ...messages.map((m) => m.userId), ...invites.map((i) => i.fromId)]);
@@ -562,6 +563,8 @@ export class SiteDb {
         return {};
       }
       case "safety-alert": {
+        // Hidden on the pages means closed here too: it texts a number the caller picks.
+        if (!SAFETY_ALERT) throw new Fail("Phần này đang tạm đóng.", "off", 403);
         const phone = this.phone(c.trustedPhone);
         const trustedName = str(c.trustedName, 60) || "Người thân";
         const venueName = str(c.venueName, 120) || "sân thể thao";
@@ -730,7 +733,8 @@ export class SiteDb {
     if (this.kickoffMs(m) + m.duration * MIN <= this.now()) throw new Fail("Kèo này đã chơi xong.", "gone", 404);
   }
 
-  private join(m: Match, u: User, want: "going" | "declined", pos?: string) {
+  /** `quiet`: someone whose account is going away leaves without their name being written down once more. */
+  private join(m: Match, u: User, want: "going" | "declined", pos?: string, quiet = false) {
     const free = pos && openNeeds(m).some((n) => n.pos === pos) ? pos : undefined;
     const before = m.members.find((x) => x.userId === u.id)?.status;
     const r = rsvp(m.members, m.max, u.id, want, this.now(), free);
@@ -744,7 +748,7 @@ export class SiteDb {
       this.system(m.chatId, `${this.user(r.promoted)?.name ?? "Người đầu hàng chờ"} được lên danh sách chính.`);
       this.notify(r.promoted, `Có người bận, bạn được vào kèo ${this.when(m)}`, href);
     }
-    if (r.status !== before) {
+    if (r.status !== before && !quiet) {
       const did = { going: "tham gia kèo", waitlist: "vào hàng chờ", declined: "hủy tham gia" }[r.status];
       if (before || r.status !== "declined") this.system(m.chatId, `${u.name} ${did}.`);
       if (u.id !== m.hostId && (before || r.status !== "declined")) this.notify(m.hostId, `${u.name} ${did} ${this.when(m)}${free ? `, vị trí ${positionOf(m.sport, free)!.name.toLowerCase()}` : ""}`, href);
@@ -834,12 +838,44 @@ export class SiteDb {
     };
   }
 
+  /** Takes a person's words, name and number out of what other people and the admin can still read. */
+  private forget(u: User) {
+    const who = "Một người chơi";
+    this.sql.exec("DELETE FROM polls WHERE id IN (SELECT json_extract(data, '$.pollId') FROM messages WHERE user=?)", u.id);
+    this.sql.exec("DELETE FROM messages WHERE user=?", u.id);
+    // Only where the site itself wrote the name, so a short name never eats into other words.
+    const name = u.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const wrote = new RegExp(`^${name}(?= (?:tham gia|vào|hủy|rời|xin|đã|được|chưa|mời|không))|(?<=(?:quyền chủ kèo cho|Chủ kèo đã mời) )${name}(?=\\.| rời)`);
+    for (const r of this.all<{ id: string; data: string }>("SELECT id, data FROM messages WHERE user='system' AND instr(data, ?)>0", JSON.stringify(u.name).slice(1, -1))) {
+      const m = JSON.parse(r.data) as Message;
+      this.sql.exec("UPDATE messages SET data=? WHERE id=?", JSON.stringify({ ...m, text: m.text?.replace(wrote, who) }), r.id);
+    }
+    for (const r of this.all<{ id: string; text: string }>("SELECT id, text FROM notices WHERE instr(text, ?)>0", u.name)) {
+      if (r.text.startsWith(`${u.name} (`) || r.text.startsWith(`${u.name} tạo bình chọn`)) this.sql.exec("DELETE FROM notices WHERE id=?", r.id); // quotes a chat message
+      else this.sql.exec("UPDATE notices SET text=? WHERE id=?", r.text.replace(wrote, who), r.id);
+    }
+    for (const r of this.all<{ id: string; kind: string; reach: string; text: string }>("SELECT id, kind, reach, text FROM inbox")) {
+      const theirs = normalizePhone(r.reach) === u.phone;
+      if (theirs && r.kind !== "report") {
+        this.sql.exec("DELETE FROM support_msgs WHERE thread IN (SELECT v FROM settings WHERE k=?)", `inbox_thread:${r.id}`);
+        this.sql.exec("DELETE FROM settings WHERE k=?", `inbox_thread:${r.id}`);
+        this.sql.exec("DELETE FROM inbox WHERE id=?", r.id);
+      } else if (theirs || r.text.includes(u.phone)) {
+        const text = r.text.replaceAll(`${u.name} (${u.phone})`, "tài khoản đã xóa").replaceAll(u.phone, "đã xóa");
+        this.sql.exec("UPDATE inbox SET text=? WHERE id=?", text, r.id);
+        if (theirs) this.sql.exec("UPDATE inbox SET name='Tài khoản đã xóa', reach='' WHERE id=?", r.id);
+      }
+    }
+    // A venue nobody has approved goes with its owner. A published one stays for the players, without the personal number.
+    this.sql.exec("DELETE FROM venues WHERE owner=? AND status='pending_review'", u.id);
+    for (const v of this.all("SELECT * FROM venues WHERE owner=?", u.id).map((r) => this.toVenue(r))) this.putVenue({ ...v, phone: normalizePhone(v.phone) === u.phone ? "" : v.phone, zalo: normalizePhone(v.zalo ?? "") === u.phone ? undefined : v.zalo });
+  }
   private dropUser(id: string) {
     for (const r of this.all("SELECT data FROM matches WHERE date>=? AND data LIKE ?", this.today(), `%"${id}"%`)) {
       const m = JSON.parse(r.data as string) as Match;
       const u = this.user(id);
       if (m.hostId === id) this.cancelMatch(m, "Kèo đã hủy vì chủ kèo không còn dùng trang.");
-      else if (u) this.join(m, u, "declined");
+      else if (u) this.join(m, u, "declined", undefined, true);
     }
     for (const g of this.all("SELECT * FROM chats WHERE members LIKE ?", `%"${id}"%`).map((r) => this.toChat(r))) this.setMembers(g.id, g.memberIds.filter((x) => x !== id));
     for (const b of this.all("SELECT data FROM bookings WHERE user=?", id).map((r) => JSON.parse(r.data as string) as Booking)) {
@@ -849,16 +885,12 @@ export class SiteDb {
     this.sql.exec("DELETE FROM invites WHERE to_id=? OR from_id=?", id, id);
     this.sql.exec("DELETE FROM notices WHERE user=?", id);
     this.sql.exec("DELETE FROM sessions WHERE user=?", id);
-    // What they wrote to the admin carries their name and number, so it goes too. Reports about them stay, without the number.
-    const phone = this.user(id)?.phone;
+    // What they wrote to the admin carries their name and number, so it goes too. Reports about them stay, without either.
+    const gone = this.user(id);
+    if (gone) this.forget(gone);
     this.sql.exec("DELETE FROM inbox WHERE id IN (SELECT substr(k, 14) FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?)", id);
     this.sql.exec("DELETE FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?", id);
     this.sql.exec("DELETE FROM support_msgs WHERE thread=? OR user=?", id, id);
-    if (phone) {
-      this.sql.exec("DELETE FROM inbox WHERE reach=? AND kind<>'report'", phone);
-      this.sql.exec("UPDATE inbox SET name='Tài khoản đã xóa', reach='' WHERE reach=?", phone);
-      this.sql.exec("UPDATE inbox SET text=replace(text, ?, 'đã xóa') WHERE instr(text, ?)>0", phone, phone);
-    }
     this.sql.exec("DELETE FROM rsvp_log WHERE user_id=?", id);
     this.sql.exec("UPDATE venues SET owner='' WHERE owner=?", id);
     this.sql.exec("DELETE FROM users WHERE id=?", id);

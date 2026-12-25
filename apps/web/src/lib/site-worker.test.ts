@@ -147,7 +147,9 @@ describe("bookings", () => {
     await expect(run({ ...want, token: b.token, start: 1110 })).rejects.toThrow(/vừa có người đặt/);
     const mine = (await snap(a.token)).bookings.find((x) => x.id === id)!;
     expect([mine.total, mine.deposit, mine.status]).toEqual([200000, 0, "pending"]);
-    const theirs = (await snap(b.token)).bookings.find((x) => x.id === id)!;
+    const seen = (await snap(b.token)).bookings;
+    expect(seen.some((x) => x.id === id)).toBe(false);
+    const theirs = seen.find((x) => x.start === mine.start && x.courtId === mine.courtId)!;
     expect([theirs.userId, theirs.guestName, theirs.guestPhone, theirs.total]).toEqual([null, undefined, undefined, 0]);
     await expect(run({ op: "cancel-booking", token: b.token, id })).rejects.toThrow(Fail);
   });
@@ -265,11 +267,8 @@ describe("admin", () => {
     expect((await snap(host.token)).matches.find((m) => m.id === soon.id)?.leaveRequests?.some((r) => r.userId === guest.id)).toBe(true);
 
     // GPS safety alert
-    const alert = await run({ op: "safety-alert", token: guest.token, matchId: soon.id, trustedName: "Mẹ", trustedPhone: "0903214615", venueName: "Sân Tao Đàn", reason: "Lệch GPS", lat: 10.77, lng: 106.69 });
-    expect(alert.phone).toBe("0903214615");
-    expect(String(alert.alertText)).toContain("maps.google.com");
-    // Nothing is claimed as sent before the message has gone out.
-    expect((await snap(guest.token)).notices.some((n) => /cảnh báo/i.test(n.text))).toBe(false);
+    await expect(run({ op: "safety-alert", token: guest.token, matchId: soon.id, trustedName: "Mẹ", trustedPhone: "0903214615", venueName: "Sân Tao Đàn", reason: "Lệch GPS", lat: 10.77, lng: 106.69 })).rejects.toThrow(/tạm đóng/);
+    expect(db.admin().inbox).toHaveLength(0);
 
     // Support chatbot thread + admin reply
     const msg = await run({ op: "contact", token: guest.token, text: "Hỏi về sân ạ" });
@@ -371,5 +370,31 @@ describe("what is left of a person", () => {
     const all = db.admin();
     expect(JSON.stringify([all.inbox, all.users])).not.toMatch(/0901234568|Cho mình hỏi/);
     expect(all.inbox).toHaveLength(1);
+  });
+  it("leaves no name, words or number of a deleted person with anyone else", async () => {
+    const host = await join("Chủ Kèo", "0901234568"), b = await join("Bình (Thanh) Viên", "0912345679"), c = await join("Bình", "0923456780");
+    const { id } = await run({ ...game, token: host.token }) as { id: string };
+    const chat = (await snap(host.token)).matches[0].chatId;
+    for (const x of [b, c]) await run({ op: "rsvp", token: x.token, id, want: "going" });
+    await run({ op: "send", token: b.token, id: chat, text: "Chào, mình là Bình Thanh" });
+    await run({ op: "poll", token: b.token, id: chat, question: "Mấy giờ tới?", options: ["7h", "8h"] });
+    await run({ op: "send", token: c.token, id: chat, text: "Bình đây" });
+    await run({ op: "report", token: c.token, userId: b.id, reason: "Không đến" });
+    await run({ op: "contact", name: "Bình (Thanh) Viên", reach: "0912 345 679", text: "Gọi lại cho tôi" });
+    await run({ op: "add-venue", token: b.token, venue: { name: "Sân Nhà Bình", address: "12 Lê Lợi, Quận 1", district: "Quận 1", sport: "tennis", photos: ["/assets/venues/a.jpg"], phone: "0912 345 679" } });
+    await run({ op: "delete-me", token: b.token });
+    const seen = JSON.stringify([await snap(host.token), await snap(c.token), db.admin()].map((x) => ({ ...x, venues: x.venues.filter((v) => v.name.includes("Nhà Bình") || v.ownerId) })));
+    expect(seen).not.toMatch(/Thanh|0912345679|0912 345 679|Mấy giờ|Gọi lại|Sân Nhà Bình/);
+    expect(seen).toContain("Một người chơi tham gia kèo.");
+    expect(seen).toContain("Bình tham gia kèo.");
+    expect(seen).toContain("Bình đây");
+    expect((await snap(host.token)).matches[0].members.filter((m) => m.status === "going")).toHaveLength(2);
+  });
+  it("keeps a published venue but not its owner's personal number", async () => {
+    const o = await join("Chủ Sân", "0903456789");
+    const { slug } = await run({ op: "add-venue", token: o.token, venue: { name: "Sân Còn Lại", address: "12 Lê Lợi, Quận 1", district: "Quận 1", sport: "tennis", photos: ["/assets/venues/a.jpg"], phone: "0903 456 789" } });
+    await db.manage({ op: "put-venue", id: slug as string, data: { status: "published" } });
+    await run({ op: "delete-me", token: o.token });
+    expect(db.venue(slug as string)).toMatchObject({ status: "published", ownerId: "", phone: "" });
   });
 });

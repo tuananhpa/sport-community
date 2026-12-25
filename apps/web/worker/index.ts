@@ -98,7 +98,7 @@ const ready = (e: Env) => !!(e.OTP_SECRET && e.ESMS_API_KEY && e.ESMS_SECRET_KEY
 
 async function sendSms(env: Env, phone: string, code: string): Promise<boolean> {
   const sandbox = env.ESMS_SANDBOX === "1";
-  if (sandbox) console.log(`[sandbox] OTP ${phone}: ${code}`);
+  if (sandbox) console.log(`[sandbox] OTP ${code}`);
   const res = await fetch("https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -123,7 +123,7 @@ async function sendSms(env: Env, phone: string, code: string): Promise<boolean> 
 async function sendAlertSms(env: Env, phone: string, text: string): Promise<boolean> {
   if (!env.ESMS_API_KEY || !env.ESMS_SECRET_KEY || !env.ESMS_BRANDNAME) return false;
   const sandbox = env.ESMS_SANDBOX === "1";
-  if (sandbox) console.log(`[sandbox] ALERT ${phone}: ${text}`);
+  if (sandbox) console.log("[sandbox] ALERT");
   const res = await fetch("https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/", {
     method: "POST",
     headers: { "content-type": "application/json" },
