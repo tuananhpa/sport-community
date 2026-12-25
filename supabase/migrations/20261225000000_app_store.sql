@@ -3,7 +3,8 @@
 create schema if not exists app;
 revoke all on schema app from public, anon, authenticated, service_role;
 
-create table app.users (id text primary key, phone text unique, name text, area text, role text, verified text, banned int, open int, data jsonb, created bigint, seen bigint);
+-- phone is unique in the site itself. Not again here: rows arrive in any order, and a number may pass from one account to the next.
+create table app.users (id text primary key, phone text, name text, area text, role text, verified text, banned int, open int, data jsonb, created bigint, seen bigint);
 create table app.user_secrets (id text primary key, salt text, hash text, recovery_hash text);
 create table app.venues (slug text primary key, status text, owner text, data jsonb, at bigint);
 create table app.matches (id text primary key, host text, date text, vis text, data jsonb, at bigint);

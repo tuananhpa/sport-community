@@ -14,7 +14,7 @@ import { Desk, rulingSource, type DeskOp, type Ruling, type Ticket } from "./des
 import { TTL, check, empty, hmac, mayRequest, newCode, readToken, same, signToken, type Record_ } from "./otp";
 import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site } from "./site";
-import { cloudinaryReady, uploadToCloudinary } from "./cloudinary";
+import { cloudinaryReady, insideUrl, photoFrom, uploadToCloudinary } from "./cloudinary";
 import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
 import type { SyncEnv } from "./sync";
 
@@ -294,6 +294,7 @@ async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response
 
 async function images(req: Request, env: Env, url: URL): Promise<Response> {
   if (req.method === "GET") {
+    if (/^\/api\/img\/[cs]\//i.test(url.pathname)) return (await photoFrom(env, url.pathname, req.headers.get("accept") ?? "image/*")) ?? json({ error: "not_found" }, 404);
     const id = url.pathname.slice("/api/img/".length);
     if (!/^img-[0-9a-f]{16}$/.test(id)) return json({ error: "not_found" }, 404);
     const r = await env.SITE.get(env.SITE.idFromName("site")).fetch(`https://site/image?id=${id}`);
@@ -316,7 +317,7 @@ async function images(req: Request, env: Env, url: URL): Promise<Response> {
   if (cloudinaryReady(env)) {
     const uploaded = await uploadToCloudinary(env, bytes, mime);
     if (uploaded) {
-      return json({ id: uploaded.publicId || `cld-${Date.now()}`, url: uploaded.url, size: uploaded.size, at: Date.now(), by: admin ? "admin" : "user" });
+      return json({ url: insideUrl(uploaded.url), size: uploaded.size, at: Date.now(), by: admin ? "admin" : "user" });
     }
   }
   return env.SITE.get(env.SITE.idFromName("site")).fetch(`https://site/image${admin ? "?admin=1" : ""}`, { method: "POST", headers: { "content-type": mime, "x-session": session(req) ?? "" }, body: bytes });

@@ -185,7 +185,7 @@ async function uploadRemoteToCloudinary(creds, remoteUrl, publicId) {
   if (!res?.ok) return null;
   const json = await res.json().catch(() => null);
   if (!json?.secure_url) return null;
-  return json.secure_url.replace("/image/upload/", "/image/upload/f_auto,q_auto/");
+  return json.secure_url.replace(/^.*\/image\/upload\/(v\d+)\/sport-community\//, "/api/img/c/$1/");
 }
 
 function distKm(lat1, lng1, lat2, lng2) {

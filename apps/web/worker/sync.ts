@@ -25,6 +25,9 @@ export function changesOf(t: string, k: string, row: Row | undefined): Change[] 
   return [{ t, k, row: { ...open, data: profile } }, { t: "user_secrets", k, row: { id: k, salt, hash, recovery_hash: recoveryHash ?? null } }];
 }
 
+/** Postgres refuses a zero byte and half an emoji (a text cut at its limit), and one refused row would hold up all the others. */
+const clean = (_: string, v: unknown) => (typeof v === "string" ? v.replaceAll("\0", "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "") : v);
+
 export class Outbox {
   private busy = false;
   constructor(private sql: Sql) {
@@ -54,7 +57,7 @@ export class Outbox {
         const r = await send(`${env.SUPABASE_URL!.replace(/\/$/, "")}/rest/v1/rpc/sync_apply`, {
           method: "POST",
           headers: { "content-type": "application/json", apikey: key, ...(key.startsWith("eyJ") ? { authorization: `Bearer ${key}` } : {}) },
-          body: JSON.stringify({ changes }),
+          body: JSON.stringify({ changes }, clean),
         }).catch(() => null);
         if (!r?.ok) {
           // The status only: the answer could quote a person's row.

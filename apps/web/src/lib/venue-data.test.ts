@@ -135,4 +135,16 @@ describe("what is not known", () => {
     expect(factsLabel(v)).not.toMatch(/\d+ sân|\d\d:\d\d|undefined/);
     expect(VENUES.every((x) => !x.courts.length && !x.amenities.length && !x.description)).toBe(true);
   });
+  it("never names the photo store, also in rows written before", () => {
+    expect(JSON.stringify(VENUES)).not.toMatch(/cloudinary/i);
+    const sql = sqlite();
+    new SiteDb(sql);
+    const { slug, data } = sql.exec("SELECT slug, data FROM venues LIMIT 1").toArray()[0] as { slug: string; data: string };
+    const old = data.replaceAll(/\/api\/img\/c\/(v\d+)\//g, "https://res.cloudinary.com/abc/image/upload/f_auto,q_auto/$1/sport-community/");
+    expect(old).toContain("cloudinary");
+    sql.exec("UPDATE venues SET data=? WHERE slug=?", old, slug);
+    sql.exec("DELETE FROM settings WHERE k='photo_inside_4'");
+    new SiteDb(sql);
+    expect(sql.exec("SELECT data FROM venues WHERE slug=?", slug).toArray()[0].data).toBe(data);
+  });
 });

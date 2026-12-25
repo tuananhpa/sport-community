@@ -8,6 +8,7 @@ import { bookableCourts, cleanAddress, cleanDescription } from "../src/lib/venue
 import { FEATURES } from "../src/lib/features";
 import { rsvp, type Member } from "../src/lib/match";
 import { looksFake, normalizePhone } from "../src/lib/phone";
+import { INSIDE, insideUrl } from "./cloudinary";
 import { isEmail } from "./notify";
 import { Outbox, syncReady, type SyncEnv } from "./sync";
 import { dayTypeOf, minToHHMM, rangePrice, type PriceRule, priceListError } from "../src/lib/pricing";
@@ -45,12 +46,12 @@ const hashPass = async (pass: string, salt: string) => {
   const key = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100_000 }, key, 256));
 };
-/** Only our own photos: bundled ones, uploads, or verified Cloudinary CDN URLs. */
+/** Only our own photos: bundled ones and uploads, always by our own address. */
 const photo = (x: unknown) => {
   const s = String(x ?? "").trim();
   if (/^\/assets\/[\w./-]+$/.test(s) || /^\/api\/img\/[\w-]+$/.test(s)) return s;
-  if (/^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/[\w./,%-]+$/i.test(s)) return s;
-  return null;
+  const inside = insideUrl(s);
+  return INSIDE.test(inside) ? inside : null;
 };
 const photos = (x: unknown, max: number) => (Array.isArray(x) ? x.map(photo).filter((p): p is string => !!p).slice(0, max) : []);
 
@@ -165,6 +166,11 @@ export class SiteDb {
         this.sql.exec("UPDATE venues SET data=? WHERE slug=?", JSON.stringify({ ...v, open: now.open, close: now.close, ...(now.noHours ? { noHours: true } : {}), ...(now.sessions ? { sessions: now.sessions } : {}) }), r.slug);
       }
       this.sql.exec("INSERT INTO settings VALUES('venue_hours_3','1')");
+    }
+    // Photos used to carry the photo store's own address. Now only ours, whoever added them.
+    if (!this.one("SELECT 1 x FROM settings WHERE k='photo_inside_4'")) {
+      for (const r of this.all<{ slug: string; data: string }>("SELECT slug, data FROM venues WHERE data LIKE '%res.cloudinary.com%'")) this.sql.exec("UPDATE venues SET data=? WHERE slug=?", insideUrl(r.data), r.slug);
+      this.sql.exec("INSERT INTO settings VALUES('photo_inside_4','1')");
     }
   }
 

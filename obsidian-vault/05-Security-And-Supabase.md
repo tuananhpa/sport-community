@@ -9,7 +9,15 @@ Trình duyệt → Worker (`/api/*`) → `Site` (SQLite trong Durable Object) �
 - Mỗi thay đổi được trigger SQLite ghi vào bảng `outbox`, rồi `worker/sync.ts` gửi đi. Supabase lỗi thì để lại, 5 phút sau gửi tiếp.
 - Không gửi sang Supabase: phiên đăng nhập, tệp ảnh, `rsvp_log`.
 
+## Ảnh
+- Ảnh chứa ở Cloudinary, thư mục `sport-community/`, nhưng trình duyệt chỉ thấy `/api/img/c/<version>/<đường dẫn>` (ảnh lớn) và `/api/img/s/...` (ảnh nhỏ). Worker đi lấy ảnh (`worker/cloudinary.ts`).
+- Chỉ xin được ảnh trong thư mục của mình và đúng hai cỡ, nên không ai xem ảnh khác hay làm tăng phí được.
+- Dữ liệu sân, Supabase và mã nguồn đều lưu đường dẫn `/api/img/...`. Không ghi địa chỉ `res.cloudinary.com` vào `crawled-venues.json` (có bài kiểm tra chặn).
+- Mỗi ảnh là một lượt gọi Worker; gói miễn phí có 100.000 lượt mỗi ngày. Trình duyệt giữ ảnh một năm nên người quay lại không tốn thêm.
+- Bản thử trên máy muốn có ảnh thì thêm `--var CLOUDINARY_CLOUD_NAME:<tên>` khi chạy `wrangler dev`.
+
 ## Bảng và RLS (`supabase/migrations/20261225000000_app_store.sql`)
+- Project `fzjufpoouopqqdwaweqh`. **Đã chạy trên Supabase thật ngày 25/12/2026**, thử bằng khóa công khai: không thấy bảng nào, không gọi được hàm nào. Cảnh báo "RLS bật mà không có policy" là cố ý.
 - 13 bảng nằm trong schema `app`, không phải `public`, nên API công khai của Supabase không nhìn thấy.
 - RLS bật ở mọi bảng, không có policy nào, và mọi quyền của `anon`, `authenticated`, `service_role` bị thu lại.
 - Cửa duy nhất là hàm `public.sync_apply`, chỉ `service_role` gọi được, chỉ ghi, không đọc ra được.
@@ -43,6 +51,6 @@ Thiếu khóa nào thì phần đó tự tắt, trang vẫn chạy.
 - Giới hạn dung lượng mỗi yêu cầu 100 KB.
 
 ## Còn lại
-1. Bật kết nối Supabase, chạy migration, đặt khóa, kiểm tra số dòng hai bên.
+1. Đặt khóa Supabase cho Worker, kiểm tra số dòng hai bên.
 2. Antigravity test theo `docs/antigravity-check.md`.
 3. Deploy, ghi version vào [[04-Deploy-And-Ops]].

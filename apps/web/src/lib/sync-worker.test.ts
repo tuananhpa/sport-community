@@ -38,6 +38,15 @@ describe("keeping Supabase level", () => {
     await out.flush(ENV, f.send);
     expect([...f.rows.keys()].filter((k) => k.endsWith(id))).toEqual([]);
   });
+  it("cleans text Postgres would refuse", async () => {
+    const sql = sqlite(), db = new SiteDb(sql), out = new Outbox(sql), f = far();
+    await db.manage({ op: "put-contact", data: { hours: "a\0b\ud83d", phone: "⚽" } });
+    await out.flush(ENV, f.send);
+    expect(JSON.parse(f.rows.get("settings/contact")!.v as string)).toMatchObject({ phone: "⚽" });
+    sql.exec("INSERT INTO messages VALUES('m1','c','u',?,1)", JSON.stringify({ text: "a\0b\ud83d ⚽" }));
+    await out.flush(ENV, f.send);
+    expect(f.rows.get("messages/m1")).toMatchObject({ data: { text: "ab ⚽" } });
+  });
   it("loses nothing while Supabase is down or a row changes on the way", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const sql = sqlite(), db = new SiteDb(sql), out = new Outbox(sql), f = far();
@@ -82,7 +91,7 @@ describe("photo uploads", () => {
     return (path: string, init: RequestInit) => worker.fetch(new Request(`https://app.test${path}`, init), env as never);
   }
   it("need a sign-in before anything reaches the photo store, and stop after 40 an hour", async () => {
-    const sent = vi.fn(async () => Response.json({ secure_url: "https://res.cloudinary.com/c/image/upload/a.jpg" }));
+    const sent = vi.fn(async () => Response.json({ secure_url: "https://res.cloudinary.com/c/image/upload/v1/sport-community/uploads/abc.jpg", public_id: "sport-community/uploads/abc" }));
     vi.stubGlobal("fetch", sent);
     const go = site(), jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
     const up = (cookie = "") => go("/api/img", { method: "POST", body: jpg, headers: { cookie } });
@@ -91,8 +100,23 @@ describe("photo uploads", () => {
     expect(sent).not.toHaveBeenCalled();
     const r = await go("/api/app", { method: "POST", body: JSON.stringify({ op: "register", name: "Minh Anh", phone: "0901234568", pass: "matkhau123" }) });
     const cookie = r.headers.get("set-cookie")!.split(";")[0];
-    for (let i = 0; i < 40; i++) expect((await up(cookie)).status).toBe(200);
+    const first = await (await up(cookie)).text();
+    expect(first).toContain("/api/img/c/v1/uploads/abc.jpg");
+    expect(first).not.toMatch(/cloudinary|sport-community/);
+    for (let i = 1; i < 40; i++) expect((await up(cookie)).status).toBe(200);
     expect((await up(cookie)).status).toBe(429);
+  });
+  it("are fetched by the server, from our folder and in two sizes only", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string) => { asked.push(u); return new Response("x", { headers: { "content-type": "image/webp", server: "Cloudinary", "x-cld-error": "sport-community" } }); });
+    const go = site(), get = (p: string) => go(p, {});
+    const r = await get("/api/img/s/v12/venues/san-a.jpg");
+    expect(r.status).toBe(200);
+    expect(JSON.stringify([...r.headers])).not.toMatch(/cloudinary|cld|sport-community/i);
+    await get("/api/img/c/v12/venues/san-a.jpg");
+    expect(asked).toEqual(["f_auto,q_auto,w_640,c_fill", "f_auto,q_auto"].map((t) => `https://res.cloudinary.com/c/image/upload/${t}/v12/sport-community/venues/san-a.jpg`));
+    for (const p of ["/api/img/x/v12/a.jpg", "/api/img/c/w_9000/v12/a.jpg", "/api/img/c/v12/%2e%2e/other/a.jpg", "/api/img/c/v12/a.svg", "/api/img/c/https://evil.test/a.jpg"]) expect((await get(p)).status).toBe(404);
+    expect(asked).toHaveLength(2);
   });
   it("and oversized requests are turned away", async () => {
     expect((await site()("/api/app", { method: "POST", body: JSON.stringify({ op: "login", phone: "x".repeat(200_000) }) })).status).toBe(400);

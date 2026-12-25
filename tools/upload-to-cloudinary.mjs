@@ -73,7 +73,7 @@ async function uploadFile(creds, localPath, publicId) {
   }
   const json = await res.json();
   // Insert f_auto,q_auto for crisp fast delivery
-  return json.secure_url.replace("/image/upload/", "/image/upload/f_auto,q_auto/");
+  return json.secure_url.replace(/^.*\/image\/upload\/(v\d+)\/sport-community\//, "/api/img/c/$1/");
 }
 
 async function main() {
@@ -88,7 +88,7 @@ async function main() {
     await Promise.all(
       batch.map(async (v) => {
         const src = v.photos?.[0];
-        if (!src || src.startsWith("https://res.cloudinary.com/")) {
+        if (!src || src.startsWith("/api/img/")) {
           ok++;
           return;
         }

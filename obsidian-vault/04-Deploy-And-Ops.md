@@ -24,7 +24,7 @@ npx wrangler deploy
 
 ## Cấu hình Cloudinary CDN
 - **Cloud Name:** `tnywhbyp` (lưu tại `apps/web/.env.local` [gitignored] và Cloudflare Worker secrets `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`).
-- Toàn bộ 200 sân thể thao thật phục vụ ảnh trực tiếp từ Cloudinary CDN (`f_auto,q_auto`, thumbnail `w_640,c_fill`); upload mới qua `/api/img` tự động đẩy lên Cloudinary.
+- Ảnh đi qua Worker, không lộ địa chỉ Cloudinary: xem mục Ảnh ở [[05-Security-And-Supabase]].
 
 ## Khóa cần đặt
 Xem [[05-Security-And-Supabase]].

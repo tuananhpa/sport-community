@@ -18,6 +18,8 @@ Tạo A (chủ kèo), B (vào kèo), C (người lạ). Xem phần trả về c�
 6. Đổi mật khẩu ở một trình duyệt thì trình duyệt kia có bị đăng xuất không.
 7. Đọc `supabase/migrations/20261225000000_app_store.sql`, `apps/web/worker/sync.ts`, `apps/web/worker/notify.ts`, `apps/web/public/_headers`: tìm cách nào để người dùng khóa công khai (`anon`) đọc hoặc ghi được dữ liệu, hoặc để thông tin khách lọt sang Telegram, nhật ký máy chủ.
 
+8. Ảnh: không trang nào, không câu trả lời nào của máy chủ được có chữ `cloudinary`. Thử sửa `/api/img/c/...` để lấy ảnh ngoài thư mục hoặc cỡ khác.
+
 ## 2. Chủ sân tự sửa giá (mới)
 `/quan-ly/san/`, nút Nhập giá hoặc Sửa giá, ở 390×844 và 1440×900: giờ mở cửa, thêm và bỏ khung giờ, trùng giờ, ngoài giờ mở cửa, giá quá thấp, thiếu ảnh bảng giá, bỏ hết giá, tải lại trang. Trang sân và lượt đặt mới phải theo giá mới, lượt đặt cũ giữ giá cũ.
 

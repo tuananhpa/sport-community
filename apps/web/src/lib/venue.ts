@@ -26,14 +26,7 @@ export const telHref = (v: Venue) => `tel:${(v.phone || v.zalo || "").replace(/\
 export const zaloHref = (v: Venue) => `https://zalo.me/${(v.zalo || v.phone).replace(/\D/g, "")}`;
 /** The small copy of a bundled photo; Cloudinary URLs get automatic responsive WebP/AVIF resizing. */
 export const thumb = (src: string) => {
-  if (/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(src)) {
-    if (src.includes("/image/upload/f_auto,q_auto/")) {
-      return src.replace("/image/upload/f_auto,q_auto/", "/image/upload/f_auto,q_auto,w_640,c_fill/");
-    }
-    if (!src.includes("/image/upload/f_auto")) {
-      return src.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_640,c_fill/");
-    }
-  }
+  if (src.startsWith("/api/img/c/")) return src.replace("/api/img/c/", "/api/img/s/");
   return src.startsWith("/assets/") && !src.startsWith("/assets/venues/") ? src.replace("/assets/", "/assets/sm/") : src;
 };
 /** Both are empty when nobody has told us. */

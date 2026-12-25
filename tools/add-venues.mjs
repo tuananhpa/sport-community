@@ -61,7 +61,7 @@ async function upload(url, id) {
   for (let n = 0; n < 2; n++) {
     const r = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`, { method: "POST", body: form }).catch(() => null);
     const out = await r?.json().catch(() => null);
-    if (out?.secure_url) return out.secure_url.replace("/image/upload/", "/image/upload/f_auto,q_auto/");
+    if (out?.secure_url) return out.secure_url.replace(/^.*\/image\/upload\/(v\d+)\/sport-community\//, "/api/img/c/$1/"); // the site never names the photo store
     if (n) console.log("ảnh lỗi:", id, out?.error?.message ?? r?.status ?? "mạng");
   }
   return null;

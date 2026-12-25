@@ -8,6 +8,26 @@ export type CloudinaryEnv = {
   CLOUDINARY_FOLDER?: string;
 };
 
+/**
+ * Photos live in Cloudinary, but no browser ever learns that: pages only carry /api/img/c/<version>/<path> (or /s/ for the small one)
+ * and the Worker fetches the picture. Only our folder and these two sizes can be asked for, so nobody can run up the bill or look around.
+ */
+const FOLDER = "sport-community/";
+const SIZES: Record<string, string> = { c: "f_auto,q_auto", s: "f_auto,q_auto,w_640,c_fill" };
+const STORED = /https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/(?:[a-z]+_[^/"]*\/)?(v\d+)\/sport-community\/((?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp))/gi;
+export const insideUrl = (text: string) => text.replace(STORED, "/api/img/c/$1/$2");
+export const INSIDE = /^\/api\/img\/([cs])\/(v\d+)\/((?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp))$/i;
+
+export async function photoFrom(env: CloudinaryEnv, pathname: string, accept: string): Promise<Response | null> {
+  const m = pathname.match(INSIDE);
+  if (!m || !env.CLOUDINARY_CLOUD_NAME) return null;
+  const r = await fetch(`https://res.cloudinary.com/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME.trim())}/image/upload/${SIZES[m[1].toLowerCase()]}/${m[2]}/${FOLDER}${m[3]}`, { headers: { accept } }).catch(() => null);
+  const type = r?.headers.get("content-type") ?? "";
+  if (!r?.ok || !/^image\/(jpeg|png|webp|avif)$/.test(type)) return null;
+  // Only these headers go on: Cloudinary's own would name it.
+  return new Response(r.body, { headers: { "content-type": type, "cache-control": "public, max-age=31536000, immutable", vary: "accept", "x-content-type-options": "nosniff" } });
+}
+
 export const cloudinaryReady = (env: CloudinaryEnv) =>
   !!(env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY && env.CLOUDINARY_API_SECRET);
 
