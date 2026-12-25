@@ -38,7 +38,7 @@ export const thumb = (src: string) => {
 };
 /** Both are empty when nobody has told us. */
 export const courtsLabel = (v: Venue) => (v.courts.length ? `${v.courts.length} ${v.sport === "bong-ban" ? "bàn" : "sân"}` : "");
-export const hoursLabel = (v: Venue) => (v.noHours ? "" : v.open === 0 && v.close === 1440 ? "Cả ngày" : `${minToHHMM(v.open)}–${minToHHMM(v.close)}`);
+export const hoursLabel = (v: Venue) => (v.noHours ? "" : v.sessions ? v.sessions : v.open === 0 && v.close === 1440 ? "Cả ngày" : `${minToHHMM(v.open)}–${minToHHMM(v.close)}`);
 export const factsLabel = (v: Venue) => [hoursLabel(v) ? `Mở ${hoursLabel(v).replace("Cả", "cả")}` : "Chưa rõ giờ mở cửa", courtsLabel(v)].filter(Boolean).join(", ");
 /** A booking needs a court to sit on, also at a venue whose courts were never listed. */
 export const bookableCourts = (v: Pick<Venue, "slug" | "courts">) => (v.courts.length ? v.courts : [{ id: `${v.slug}-1`, name: "Sân 1" }]);

@@ -37,6 +37,8 @@ export type Venue = {
   close: number;
   /** Nobody has told us the hours: open/close only keep the booking table working, and no page shows them. */
   noHours?: boolean;
+  /** Open in two parts of the day, as people read it: "05:00–11:00 và 13:00–23:00". open/close span both. */
+  sessions?: string;
   phone: string;
   /** Only when the Zalo number differs from `phone`. */
   zalo?: string;
@@ -57,7 +59,7 @@ export type Venue = {
 };
 
 /** The file holds only what is known about each place. What is not known stays empty; nothing is filled in to look complete. */
-type Known = Pick<Venue, "slug" | "name" | "district" | "address" | "lat" | "lng" | "photos" | "open" | "close" | "phone" | "noHours"> & { sport: SportId; city: string; batch?: number };
+type Known = Pick<Venue, "slug" | "name" | "district" | "address" | "lat" | "lng" | "photos" | "open" | "close" | "phone" | "noHours" | "sessions"> & { sport: SportId; city: string; batch?: number };
 const CRAWLED: Venue[] = (crawledVenues as Known[]).map(({ batch: _, ...v }) => ({
   ...v,
   description: "", amenities: [], courts: [], rules: [], ownerId: "", holdMinutes: 10, depositPercent: 0,

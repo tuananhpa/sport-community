@@ -29,7 +29,7 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
     if (d.pin.trim() && !m) return { ok: false as const, error: "Tọa độ chưa đúng, ví dụ 10.7791, 106.6669. Để trống nếu chưa có." };
     const near = DISTRICTS.find((x) => x.label === d.district) ?? DISTRICTS[0];
     return call("put-venue", v?.slug, {
-      name: d.name, sport: d.sport, status: d.status, sample: !d.real, district: d.district, address: d.address, lat: m ? +m[1] : near.lat, lng: m ? +m[2] : near.lng, byAddress: !m, open: d.open, close: d.close, noHours: d.noHours && d.open === v?.open && d.close === v?.close, phone: d.phone, zalo: d.zalo, ownerId: d.ownerId,
+      name: d.name, sport: d.sport, status: d.status, sample: !d.real, district: d.district, address: d.address, lat: m ? +m[1] : near.lat, lng: m ? +m[2] : near.lng, byAddress: !m, open: d.open, close: d.close, noHours: d.noHours && d.open === v?.open && d.close === v?.close, sessions: d.open === v?.open && d.close === v?.close ? v?.sessions : undefined, phone: d.phone, zalo: d.zalo, ownerId: d.ownerId,
       amenities: d.amenities.split(",").map((x) => x.trim()).filter(Boolean), description: d.description, cancelPolicy: d.cancelPolicy, photos: d.photos, priceBoards: d.boards, rules: d.rules,
       // A renamed court keeps its id, so its bookings stay with it.
       courts: d.courts.split("\n").map((x) => x.trim()).filter(Boolean).map((name, i) => ({ id: v?.courts.find((c) => c.name === name)?.id ?? (v && v.courts.length === d.courts.split("\n").filter((x) => x.trim()).length ? v.courts[i].id : `c-${crypto.randomUUID().slice(0, 8)}`), name })),

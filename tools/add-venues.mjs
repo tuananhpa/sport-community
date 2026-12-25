@@ -44,6 +44,15 @@ export function hours(week) {
   return best ? best[0].split("-").map(Number) : null;
 }
 
+/** Open in two parts of the day: what to show, and the span for the booking table. Null on an ordinary day. */
+export function sessions(week) {
+  const count = new Map();
+  for (const day of Object.values(week ?? {})) { const k = [day].flat().map((h) => h.replace("-", "–")).sort().join(" và "); count.set(k, (count.get(k) ?? 0) + 1); }
+  const text = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  const t = [...text.matchAll(/(\d\d):(\d\d)/g)].map((m) => m[1] * 60 + +m[2]);
+  return t.length > 2 ? { sessions: text, open: t[0], close: t.at(-1) || 1440 } : null;
+}
+
 async function upload(url, id) {
   const p = { folder: FOLDER, overwrite: "true", public_id: id, timestamp: String(Math.floor(Date.now() / 1000)) };
   const sign = Object.keys(p).sort().map((k) => `${k}=${p[k]}`).join("&");
@@ -73,7 +82,7 @@ if (process.argv[2]) {
       const h = hours(v.open_hours);
       made.set(slug, {
         slug, name: v.name.replace(/[^\p{L}\p{N}\p{P}\p{Zs}+&]/gu, "").replace(/\s+/g, " ").trim(), sport: v.sport, city: v.city, district: address(v.borough ?? "", v.city), address: address(v.address, v.city, v.name),
-        lat: +v.lat.toFixed(6), lng: +v.lng.toFixed(6), photos, open: h?.[0] ?? 360, close: h?.[1] ?? 1320, ...(h ? {} : { noHours: true }), phone: v.phone, batch,
+        lat: +v.lat.toFixed(6), lng: +v.lng.toFixed(6), photos, open: h?.[0] ?? 360, close: h?.[1] ?? 1320, ...(h ? {} : { noHours: true }), ...sessions(v.open_hours), phone: v.phone, batch,
       });
     }
   }));

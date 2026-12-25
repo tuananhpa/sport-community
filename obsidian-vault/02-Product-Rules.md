@@ -40,7 +40,7 @@ Liên kết: [[00-Home]] · [[01-Architecture]] · [[03-Copywriting-And-AI-Rules
 ## 6. Sân & Liên hệ Admin
 - **Ô tìm sân:** gõ tên sân, quận hoặc tên đường, có dấu hay không dấu đều được. Khi đang gõ thì tìm ở mọi nơi, bỏ qua khu vực và khoảng cách.
 - **Danh sách sân:** hiện 12 sân mỗi lần, bấm "Xem thêm sân" để xem tiếp. Khu vực chọn ở một ô duy nhất.
-- **Điều chưa biết thì không ghi:** không đoán số sân, tiện ích, giờ mở cửa, kích thước và mặt sân. Chưa rõ giờ thì mời hỏi thẳng sân.
+- **Điều chưa biết thì không ghi:** không đoán số sân, tiện ích, giờ mở cửa, kích thước và mặt sân. Chưa rõ giờ thì mời hỏi thẳng sân. Sân mở hai buổi thì ghi cả hai, ví dụ "05:00–11:00 và 13:00–23:00".
 - **Ảnh sân:** ảnh đầu phải thấy mặt sân đúng môn. Bỏ ảnh ăn uống, xe cộ, thú cưng, chân dung.
 - **Giờ chưa có giá** thì không bấm đặt được, trang báo "Sân chưa có giá thứ 7, chủ nhật" hoặc "thứ 2 đến thứ 6".
 - **Tọa độ khi đăng sân** phải nằm trong 60 km quanh khu vực đã chọn (cả Hà Nội, Đồng Nai).

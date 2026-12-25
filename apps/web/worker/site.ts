@@ -153,6 +153,17 @@ export class SiteDb {
       for (const v of VENUES) if (SECOND_BATCH.has(v.slug) && !this.one("SELECT 1 x FROM venues WHERE slug=?", v.slug)) this.putVenue({ ...v, sample: true, status: "published" });
       this.sql.exec("INSERT INTO settings VALUES('venue_add_2','1')");
     }
+    // Hours read again from the map listings. Only for places that nobody runs and that take no bookings.
+    if (!this.one("SELECT 1 x FROM settings WHERE k='venue_hours_3'")) {
+      const known = new Map(VENUES.map((v) => [v.slug, v]));
+      for (const r of this.all<{ slug: string; data: string }>("SELECT slug, data FROM venues WHERE owner=''")) {
+        const { noHours: _, sessions: __, ...v } = JSON.parse(r.data) as Venue;
+        const now = known.get(r.slug);
+        if (!now || v.rules.length) continue;
+        this.sql.exec("UPDATE venues SET data=? WHERE slug=?", JSON.stringify({ ...v, open: now.open, close: now.close, ...(now.noHours ? { noHours: true } : {}), ...(now.sessions ? { sessions: now.sessions } : {}) }), r.slug);
+      }
+      this.sql.exec("INSERT INTO settings VALUES('venue_hours_3','1')");
+    }
   }
 
   /* ── small helpers ── */
@@ -792,7 +803,7 @@ export class SiteDb {
     return {
       slug, name, sport: x.sport, district, address, lat: here ? lat : 10.7835, lng: here ? lng : 106.6868, ...(x.byAddress || !here ? { byAddress: true } : {}),
       photos: pics, description: str(x.description, 1500), amenities: (Array.isArray(x.amenities) ? x.amenities : []).map((a) => str(a, 40)).filter(Boolean).slice(0, 20), open, close,
-      phone: str(x.phone, 30), ...(str(x.zalo, 30) ? { zalo: str(x.zalo, 30) } : {}), ownerId: str(x.ownerId, 40), holdMinutes: int(x.holdMinutes, 5, 120, 10), depositPercent: int(x.depositPercent, 0, 100), cancelPolicy: str(x.cancelPolicy, 500), ...(x.noHours ? { noHours: true } : {}),
+      phone: str(x.phone, 30), ...(str(x.zalo, 30) ? { zalo: str(x.zalo, 30) } : {}), ownerId: str(x.ownerId, 40), holdMinutes: int(x.holdMinutes, 5, 120, 10), depositPercent: int(x.depositPercent, 0, 100), cancelPolicy: str(x.cancelPolicy, 500), ...(x.noHours ? { noHours: true } : {}), ...(str(x.sessions, 60) ? { sessions: str(x.sessions, 60) } : {}),
       courts: courts.length || !rules.length ? courts : bookableCourts({ slug, courts }), rules, ...(boards.length ? { priceBoards: boards } : {}),
       status: x.status === "pending_review" || x.status === "hidden" ? x.status : "published", ...(x.sample ? { sample: true } : {}),
     };

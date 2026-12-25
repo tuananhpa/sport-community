@@ -36,7 +36,8 @@ node d:\Sport_appstore\tools\e2e-local.mjs http://localhost:8788
 Mỗi lần chạy dùng thư mục dữ liệu mới, vì đăng ký giới hạn 20 lần một giờ. Không chạy trên trang thật.
 
 ## Lịch sử triển khai gần nhất
-- **Chưa đưa lên mạng (`venue_add_2`)**: thêm 231 sân đã xem ảnh từng sân, tổng **426 sân, 1.199 ảnh** (đã bỏ 92 ảnh lạc đề của các sân cũ).
+- **Version `9c0c0fac-a524-4348-942b-7c0d5a5ba031`** (25/12/2026, `venue_hours_3`): cập nhật giờ mở cửa của 33 sân, ghi đủ hai buổi cho 5 sân nghỉ giữa ngày (trường `sessions`). Trang thật khớp hoàn toàn với `crawled-venues.json`.
+- **Version `55be9cab-97a3-4880-bc67-646b03486af3`** (25/12/2026, `venue_add_2`): thêm 231 sân đã xem ảnh từng sân, tổng **426 sân, 1.199 ảnh** (đã bỏ 92 ảnh lạc đề của các sân cũ).
   - Antigravity kiểm tra toàn bộ (`docs/antigravity-report.md`). Đã sửa: ô tìm sân, tọa độ Hà Nội khi đăng sân, giờ chưa có giá, đọc từng thông báo, SĐT chủ kèo trong Lịch của tôi, ảnh sai môn, bảng giá trong admin, vài chỗ tràn chữ. Câu về dịch vụ AI chuyển từ khung Hỏi đáp sang trang Quyền riêng tư.
   - Chưa làm: chủ sân tự sửa giá sau khi đăng. Nhãn môn trên trang chủ 3D tự ẩn khi đè lên tiêu đề là cố ý. Bản đồ trên điện thoại đã thử lại, hiện ngay.
   - Sửa giờ 59 sân mở cả ngày đang ghi nhầm 06:00–22:00; 22 sân không có giờ thì không ghi giờ. Bỏ "2 sân" và tiện ích điền sẵn. Gỡ sân tennis 7 Tôn Thất Thuyết vì đã đóng cửa vĩnh viễn.
@@ -44,7 +45,7 @@ Mỗi lần chạy dùng thư mục dữ liệu mới, vì đăng ký giới h�
   - Sửa 3 lỗi: vẫn vào được kèo đã chơi xong; người lạ biết mã là đọc được chat hỗ trợ của người khác; admin xóa trình độ làm mất mã khôi phục.
   - Lịch tuần trên điện thoại mở ngay ngày hôm nay (trước đây mở từ thứ Hai).
   - Ảnh là ảnh khách chụp trên Google Maps. Khi chủ sân nhận trang thì thay bằng ảnh của họ.
-- **Chưa đưa lên mạng (`venue_fix_1`)**: gỡ sân sai, còn 196 sân trước khi thêm đợt 2.
+- **Cùng version trên (`venue_fix_1`)**: gỡ sân sai, còn 196 sân trước khi thêm đợt 2.
   - Gỡ 4 cửa hàng bán vợt không có sân, chuyển CLB bóng bàn 156 Lạc Trung từ tennis sang bóng bàn, sửa tỉnh của 2 sân và làm sạch địa chỉ.
   - Khi chạy lần đầu, máy chủ sửa từng dòng trong SQLite, giữ nguyên giá, ảnh admin đã nhập và sân đã có chủ.
   - Trang chủ giới thiệu 4 sân chọn sẵn trong `HOME_PICKS` (`src/lib/data.ts`).

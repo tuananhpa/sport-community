@@ -11,9 +11,10 @@
 - [[04-Deploy-And-Ops]] — Lệnh test, build tĩnh Windows, Cloudflare Workers `tuananhha1710@gmail.com`
 
 ## Đang ở đâu (25/12/2026)
-- Bản trên máy đã sửa theo danh sách lỗi và thêm sân, **chưa commit, chưa đưa lên mạng**. Chi tiết ở [[04-Deploy-And-Ops]].
-- Chờ chủ dự án: đồng ý 2 luật mới (số chủ kèo chỉ hiện cho người đã vào kèo; tạm ẩn báo người thân), rồi mới commit và deploy.
-- Việc cho AI khác kiểm tra: `docs/antigravity-check.md`, kết quả ghi ở `docs/antigravity-report.md`.
+- Bản mới **đã lên mạng và đã push**: version `9c0c0fac-a524-4348-942b-7c0d5a5ba031`. Chi tiết ở [[04-Deploy-And-Ops]].
+- 2 luật đang chạy: số chủ kèo chỉ hiện cho người đã vào kèo; phần báo người thân đang tạm ẩn.
+- Việc chưa làm: chủ sân tự sửa giá sau khi đăng (hiện phải nhắn admin); gọi hỏi lại các số trong `huong-dan-sua.md`; tìm ảnh thật cho Sân Tennis Mega Ruby Khang Điền và các sân mới chỉ có 1–2 ảnh.
+- AI khác kiểm tra: việc ở `docs/antigravity-check.md`, kết quả ở `docs/antigravity-report.md`.
 
 ## Tóm tắt 30 giây
 - **Dữ liệu:** 426 sân thật ở TP. Hồ Chí Minh, Hà Nội, Đồng Nai.

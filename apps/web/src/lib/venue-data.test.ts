@@ -3,7 +3,7 @@ import { SiteDb } from "../../worker/site";
 import { HOME_PICKS, SECOND_BATCH, VENUES, type Venue } from "./data";
 import { slotTaken, type Booking } from "./store";
 import { sqlite } from "./test-sqlite";
-import { cleanAddress, cleanDescription, factsLabel, findVenues, ownWords } from "./venue";
+import { cleanAddress, cleanDescription, factsLabel, findVenues, hoursLabel, ownWords } from "./venue";
 
 const TABLE_TENNIS = "clb-bong-ban-156-lac-trung-156-table-tennis-pingpo-ha-noi-6926";
 
@@ -108,6 +108,24 @@ describe("correcting a site that is already running", () => {
     sql.exec("DELETE FROM venues WHERE slug=?", dropped);
     new SiteDb(sql);
     expect(has(dropped)).toBe(0);
+  });
+});
+
+describe("opening hours", () => {
+  it("are corrected once, except where someone runs the place or set prices", () => {
+    const sql = sqlite();
+    new SiteDb(sql);
+    const [a, b, c, d] = VENUES.filter((v) => v.sessions).map((v) => v.slug);
+    const put = (slug: string, owner: string, more: object) => sql.exec("INSERT OR REPLACE INTO venues VALUES(?,?,?,?,?)", slug, "published", owner, JSON.stringify({ ...VENUES.find((v) => v.slug === slug), sessions: undefined, open: 300, close: 420, ...more }), 1);
+    const read = (slug: string) => JSON.parse((sql.exec("SELECT data FROM venues WHERE slug=?", slug).toArray()[0] as { data: string }).data) as Venue;
+    put(a, "", {}); put(b, "u1", {}); put(c, "", { rules: [{ dayType: "weekday", from: 300, to: 420, price: 60000 }] });
+    sql.exec("DELETE FROM settings WHERE k='venue_hours_3'");
+    new SiteDb(sql);
+    expect(hoursLabel(read(a))).toMatch(/^\d\d:\d\d–\d\d:\d\d và \d\d:\d\d–\d\d:\d\d$/);
+    for (const s of [b, c]) expect(hoursLabel(read(s))).toBe("05:00–07:00");
+    put(d, "", {});
+    new SiteDb(sql);
+    expect(hoursLabel(read(d))).toBe("05:00–07:00");
   });
 });
 
