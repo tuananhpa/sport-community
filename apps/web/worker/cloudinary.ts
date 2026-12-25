@@ -21,9 +21,21 @@ export const INSIDE = /^\/api\/img\/([cs])\/(v\d+)\/((?:[\w-]+\/)*[\w-]+\.(?:jpe
 export async function photoFrom(env: CloudinaryEnv, pathname: string, accept: string): Promise<Response | null> {
   const m = pathname.match(INSIDE);
   if (!m || !env.CLOUDINARY_CLOUD_NAME) return null;
-  const r = await fetch(`https://res.cloudinary.com/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME.trim())}/image/upload/${SIZES[m[1].toLowerCase()]}/${m[2]}/${FOLDER}${m[3]}`, { headers: { accept } }).catch(() => null);
-  const type = r?.headers.get("content-type") ?? "";
-  if (!r?.ok || !/^image\/(jpeg|png|webp|avif)$/.test(type)) return null;
+  const from = (size: string) => fetch(`https://res.cloudinary.com/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME!.trim())}/image/upload/${size}${m[2]}/${FOLDER}${m[3]}`, { headers: { accept }, signal: AbortSignal.timeout(12_000) }).catch(() => null);
+  const good = (x: Response | null) => !!x?.ok && /^image\/(jpeg|png|webp|avif|jxl)$/.test(x.headers.get("content-type") ?? "");
+  const size = `${SIZES[m[1].toLowerCase()]}/`;
+  // A photo's first view can miss while the size is being made. Ask again, then settle for the photo as it was uploaded.
+  let r = await from(size);
+  for (const next of [size, ""]) {
+    if (good(r) || r?.status === 404) break;
+    console.error(JSON.stringify({ at: "photo.retry", status: r?.status ?? 0, type: r?.headers.get("content-type") }));
+    await r?.body?.cancel();
+    await new Promise((ok) => setTimeout(ok, 300));
+    r = await from(next);
+  }
+  if (r?.status === 404) return null;
+  if (!r || !good(r)) return new Response(null, { status: 503, headers: { "cache-control": "no-store", "retry-after": "5" } });
+  const type = r.headers.get("content-type")!;
   // Only these headers go on: Cloudinary's own would name it.
   return new Response(r.body, { headers: { "content-type": type, "cache-control": "public, max-age=31536000, immutable", vary: "accept", "x-content-type-options": "nosniff" } });
 }

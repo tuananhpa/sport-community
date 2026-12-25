@@ -39,6 +39,7 @@ node d:\Sport_appstore\tools\e2e-local.mjs http://localhost:8788
 Mỗi lần chạy dùng thư mục dữ liệu mới, vì đăng ký giới hạn 20 lần một giờ. Không chạy trên trang thật.
 
 ## Lịch sử triển khai gần nhất
+- **Version `4ec4ec1d-0206-40f6-b1e8-bd2b470a3c70`** (25/12/2026): bản Production đầu tiên. Đồng bộ sang Supabase, ảnh đi qua máy chủ, chủ sân tự sửa giá, vá bảo mật, sửa lỗi Antigravity tìm ra. 105 bài kiểm tra tự động, 59 bước trên bản thử, 63 phép thử tấn công đều đạt.
 - **Version `9c0c0fac-a524-4348-942b-7c0d5a5ba031`** (25/12/2026, `venue_hours_3`): cập nhật giờ mở cửa của 33 sân, ghi đủ hai buổi cho 5 sân nghỉ giữa ngày (trường `sessions`). Trang thật khớp hoàn toàn với `crawled-venues.json`.
 - **Version `55be9cab-97a3-4880-bc67-646b03486af3`** (25/12/2026, `venue_add_2`): thêm 231 sân đã xem ảnh từng sân, tổng **426 sân, 1.199 ảnh** (đã bỏ 92 ảnh lạc đề của các sân cũ).
   - Antigravity kiểm tra toàn bộ (`docs/antigravity-report.md`). Đã sửa: ô tìm sân, tọa độ Hà Nội khi đăng sân, giờ chưa có giá, đọc từng thông báo, SĐT chủ kèo trong Lịch của tôi, ảnh sai môn, bảng giá trong admin, vài chỗ tràn chữ. Câu về dịch vụ AI chuyển từ khung Hỏi đáp sang trang Quyền riêng tư.

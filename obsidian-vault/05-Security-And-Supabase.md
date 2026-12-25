@@ -6,7 +6,7 @@ Liên kết: [[00-Home]] · [[01-Architecture]] · [[04-Deploy-And-Ops]]
 Trình duyệt → Worker (`/api/*`) → `Site` (SQLite trong Durable Object) → Supabase.
 - Trình duyệt **không bao giờ** nói chuyện với Supabase. Không đưa khóa Supabase nào, kể cả khóa công khai, vào `apps/web/src`.
 - `Site` vẫn xử lý mọi việc trực tiếp vì nó làm từng việc một, không thể đặt trùng giờ. Supabase giữ bản dữ liệu đầy đủ, trễ vài giây.
-- Mỗi thay đổi được trigger SQLite ghi vào bảng `outbox`, rồi `worker/sync.ts` gửi đi. Supabase lỗi thì để lại, 5 phút sau gửi tiếp.
+- Gửi khi có người mở trang mà còn mục đang chờ, hoặc theo lịch 3 ngày. Mỗi thay đổi được trigger SQLite ghi vào bảng `outbox`, rồi `worker/sync.ts` gửi đi. Supabase lỗi thì để lại, 5 phút sau gửi tiếp.
 - Không gửi sang Supabase: phiên đăng nhập, tệp ảnh, `rsvp_log`.
 
 ## Ảnh
@@ -33,8 +33,8 @@ Trình duyệt → Worker (`/api/*`) → `Site` (SQLite trong Durable Object) �
 ## Khóa (đặt bằng `npx wrangler secret put TÊN` trong `apps/web`)
 | Tên | Để làm gì |
 | --- | --- |
-| `ADMIN_KEY` | Mở trang admin, ít nhất 20 ký tự. Trang thật **chưa có** (25/12/2026) nên chưa duyệt sân được |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đồng bộ dữ liệu |
+| `ADMIN_KEY` | Mở trang admin, ít nhất 20 ký tự. Ngắn hơn thì trang admin vẫn đóng |
+| `SUPABASE_SECRET_KEY` | Đồng bộ dữ liệu. `SUPABASE_URL` không bí mật, để trong `wrangler.jsonc` |
 | `TELEGRAM_API`, `TELEGRAM_CHAT_ID` | Bot `Sport_Community_bot` báo cho admin. Phải nhắn `/start` cho bot trước mới có chat id |
 | `RESEND_API_KEY`, `MAIL_FROM` | Gửi email trả lời khách để lại email. Cần tên miền riêng đã xác minh ở Resend; `workers.dev` không dùng được |
 
@@ -49,8 +49,14 @@ Thiếu khóa nào thì phần đó tự tắt, trang vẫn chạy.
 - Đổi mật khẩu không đăng xuất thiết bị khác.
 - Thiếu các header bảo vệ trình duyệt (`apps/web/public/_headers`). Thêm dịch vụ ngoài thì nhớ mở trong Content-Security-Policy.
 - Giới hạn dung lượng mỗi yêu cầu 100 KB.
+- Xóa tài khoản còn sót tên và tin nhắn trong nhóm chat, thông báo của người khác, báo cáo. Giờ `forget()` (`worker/site.ts`) xóa tin nhắn, bình chọn, thay tên bằng "Một người chơi"; sân chưa duyệt bị xóa theo, sân đã đăng thì giữ nhưng gỡ số cá nhân. Thêm chỗ nào ghi tên người chơi vào chữ thì sửa cả `forget()`.
+- Mã lượt đặt của người khác được che; mở đường dẫn đó thì báo không tìm thấy.
+- `safety-alert` khóa ở cả máy chủ theo cờ `SAFETY_ALERT`.
+- Kèo riêng: ai có đường dẫn đều vào được (cố ý), nên lựa chọn đổi tên thành "Ai có đường dẫn".
+- Ảnh hỏng trên Chrome mới vì máy chủ chưa cho qua `image/jxl`. Đổi phần ảnh thì phải thử bằng trình duyệt mới nhất, không chỉ bằng `curl`.
 
 ## Còn lại
-1. Đặt khóa Supabase cho Worker, kiểm tra số dòng hai bên.
-2. Antigravity test theo `docs/antigravity-check.md`.
-3. Deploy, ghi version vào [[04-Deploy-And-Ops]].
+1. `ADMIN_KEY` trên máy chủ đang bị từ chối (chưa đủ 20 ký tự), nên trang admin còn đóng.
+2. `TELEGRAM_API` chưa đặt trên máy chủ. `TELEGRAM_CHAT_ID` đã có.
+3. Resend cần khóa và tên miền riêng.
+4. So số dòng hai bên thỉnh thoảng. Ngày 25/12/2026 khớp: 2 người dùng, 426 sân.

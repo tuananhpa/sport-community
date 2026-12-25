@@ -1077,7 +1077,8 @@ export class Site {
         return json({ ...out, all: this.db.admin() });
       }
       const out = c.op === "sync" ? {} : await this.db.run(c);
-      if (c.op !== "sync") { this.db.rev++; await this.later(); }
+      if (c.op !== "sync") this.db.rev++;
+      await this.later();
       const u = await this.db.who(out.token === undefined ? c.token : (out.token ?? undefined));
       if (c.op === "sync" && c.rev === this.db.rev && (c.as ?? "") === (u?.id ?? "")) return json({ same: true });
       // The venue list is most of the answer and rarely changes, so a browser that already has it does not get it again.
