@@ -3,13 +3,14 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { DISTRICTS, LEVELS, SPORTS, type SportId, type Venue } from "@/lib/data";
 import { todayISO } from "@/lib/date";
-import { minToHHMM, type PriceRule } from "@/lib/pricing";
+import type { PriceRule } from "@/lib/pricing";
 import { bookableCourts } from "@/lib/venue";
 import { MAX_STRENGTHS, SKILLS, positionOf, type Need } from "@/lib/skills";
 import type { AdminUser, Booking, Match } from "@/lib/types";
 import { PositionCourt, StrengthPicker } from "@/components/app/players";
 import { btn, cx, field, useToast } from "@/components/ui";
-import { Area, Editor, HALF_HOURS, Photos, Pick, Text, Tick, Time, useDesk } from "./kit";
+import { PriceRows } from "@/components/PriceRows";
+import { Area, Editor, Photos, Pick, Text, Tick, Time, useDesk } from "./kit";
 
 const sports = SPORTS.map((s) => [s.id, s.name] as const);
 const areas = DISTRICTS.map((d) => [d.label, d.label] as const);
@@ -23,7 +24,6 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
     description: v?.description ?? "", cancelPolicy: v?.cancelPolicy ?? "", courts: v?.courts.map((c) => c.name).join("\n") ?? "Sân 1", noHours: !!v?.noHours, photos: v?.photos ?? [], boards: v?.priceBoards ?? [], rules: v?.rules ?? ([] as PriceRule[]),
   });
   const up = (p: Partial<typeof d>) => setD((x) => ({ ...x, ...p }));
-  const rule = (i: number, p: Partial<PriceRule>) => up({ rules: d.rules.map((r, k) => (k === i ? { ...r, ...p } : r)) });
   const save = async () => {
     const m = d.pin.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
     if (d.pin.trim() && !m) return { ok: false as const, error: "Tọa độ chưa đúng, ví dụ 10.7791, 106.6669. Để trống nếu chưa có." };
@@ -54,16 +54,7 @@ export function VenueForm({ v, onClose }: { v?: Venue; onClose: () => void }) {
       <div className="sm:col-span-2">
         <p className="mb-1.5 text-[15px] font-medium">Giá theo khung giờ</p>
         {!d.rules.length && <p className="text-[15px] text-muted">Chưa có giá: trang sân hiện số điện thoại và Zalo.</p>}
-        <ul className="grid gap-2">{d.rules.map((r, i) => (
-          <li key={i} className="grid grid-cols-[1fr_1fr_44px] gap-2 rounded-card bg-raised p-2">
-            <select aria-label="Ngày" value={r.dayType} onChange={(e) => rule(i, { dayType: e.target.value as PriceRule["dayType"] })} className={cx(field, "col-span-2")}><option value="weekday">Thứ 2 đến thứ 6</option><option value="weekend">Thứ 7, chủ nhật</option></select>
-            <button type="button" aria-label="Bỏ khung giờ này" onClick={() => up({ rules: d.rules.filter((_, k) => k !== i) })} className="grid size-11 place-items-center rounded-ctl hover:bg-line"><X size={18} /></button>
-            <select aria-label="Từ" value={r.from} onChange={(e) => rule(i, { from: +e.target.value })} className={field}>{HALF_HOURS.map((m) => <option key={m} value={m}>{minToHHMM(m)}</option>)}</select>
-            <select aria-label="Đến" value={r.to} onChange={(e) => rule(i, { to: +e.target.value })} className={field}>{HALF_HOURS.map((m) => <option key={m} value={m}>{minToHHMM(m)}</option>)}</select>
-            <input aria-label="Giá mỗi giờ, đồng" type="number" min={0} step={5000} value={r.price} onChange={(e) => rule(i, { price: +e.target.value })} className={cx(field, "col-span-2")} />
-          </li>
-        ))}</ul>
-        <button type="button" onClick={() => up({ rules: [...d.rules, { dayType: "weekday", from: d.open, to: d.close, price: 100000 }] })} className={cx(btn.ghost, "mt-2")}><Plus size={17} />Thêm khung giờ</button>
+        <PriceRows rules={d.rules} open={d.open} close={d.close} onChange={(rules) => up({ rules })} />
       </div>
       <Photos label="Ảnh bảng giá" value={d.boards} max={6} onChange={(f) => setD((x) => ({ ...x, boards: f(x.boards) }))} />
       <Area label="Chính sách hủy" rows={2} value={d.cancelPolicy} onChange={(cancelPolicy) => up({ cancelPolicy })} />

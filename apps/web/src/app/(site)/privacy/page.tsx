@@ -48,6 +48,7 @@ export default function Privacy() {
           h: "5. Thời gian lưu trữ và bảo vệ dữ liệu",
           p: [
             "Thông tin được lưu trữ an toàn trong suốt thời gian tài khoản của bạn hoạt động. Mọi kết nối giữa thiết bị của bạn và hệ thống đều được bảo vệ bằng đường truyền mã hóa.",
+            "Dữ liệu được lưu trên máy chủ thuê của Cloudflare và Supabase, ảnh sân lưu ở Cloudinary.",
             "Khi bạn chọn xóa tài khoản, thông tin cá nhân, số điện thoại và hồ sơ của bạn sẽ được xóa khỏi hệ thống trong thời gian sớm nhất, trừ phần dữ liệu bắt buộc phải lưu theo yêu cầu của pháp luật.",
           ],
         },

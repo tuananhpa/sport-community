@@ -1,17 +1,21 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { minPrice } from "@/lib/data";
 import { formatVND } from "@/lib/money";
 import { hasContact, hasPrice, thumb, venueHref } from "@/lib/venue";
+import { PriceSheet } from "@/components/app/PriceSheet";
 import { RequireOwner, useOwnerVenues } from "@/components/app/owner";
 import { Empty, Pill, SportChip, Title, btn, card, cx } from "@/components/ui";
 
 function MyVenues() {
   const venues = useOwnerVenues();
+  const [pricing, setPricing] = useState("");
+  const priced = venues.find((v) => v.slug === pricing);
   return (
     <div className="max-w-[1000px]">
-      <Title sub="Cần sửa thông tin thì nhắn admin ở trang Liên hệ" action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>}>Sân của tôi</Title>
+      <Title sub="Đổi tên, địa chỉ hoặc ảnh sân thì nhắn admin ở trang Liên hệ" action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>}>Sân của tôi</Title>
       {!venues.length && <Empty title="Bạn chưa đăng sân nào" text="Điền thông tin, tải ảnh sân và bảng giá. Admin duyệt xong là người chơi tìm thấy." />}
       <ul className="grid gap-4 sm:grid-cols-2">
         {venues.map((v) => (
@@ -25,10 +29,12 @@ function MyVenues() {
                 {v.status === "pending_review" ? <Pill tone="warn">Chờ admin duyệt</Pill> : v.status === "hidden" ? <Pill tone="neutral">Đang ẩn</Pill> : <Pill tone="ok">Đang hiển thị</Pill>}
                 <Link href={venueHref(v)} className="text-[14px] font-medium text-accent">Xem trang</Link>
               </div>
+              <button type="button" onClick={() => setPricing(v.slug)} className={cx(btn.ghost, "mt-2")}>{hasPrice(v) ? "Sửa giá" : "Nhập giá"}</button>
             </div>
           </li>
         ))}
       </ul>
+      {priced && <PriceSheet key={priced.slug} v={priced} onClose={() => setPricing("")} />}
     </div>
   );
 }

@@ -26,6 +26,9 @@ npx wrangler deploy
 - **Cloud Name:** `tnywhbyp` (lưu tại `apps/web/.env.local` [gitignored] và Cloudflare Worker secrets `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`).
 - Toàn bộ 200 sân thể thao thật phục vụ ảnh trực tiếp từ Cloudinary CDN (`f_auto,q_auto`, thumbnail `w_640,c_fill`); upload mới qua `/api/img` tự động đẩy lên Cloudinary.
 
+## Khóa cần đặt
+Xem [[05-Security-And-Supabase]].
+
 ## Kiểm tra toàn bộ tính năng trên máy
 ```powershell
 cd d:\Sport_appstore\apps\web
@@ -39,7 +42,7 @@ Mỗi lần chạy dùng thư mục dữ liệu mới, vì đăng ký giới h�
 - **Version `9c0c0fac-a524-4348-942b-7c0d5a5ba031`** (25/12/2026, `venue_hours_3`): cập nhật giờ mở cửa của 33 sân, ghi đủ hai buổi cho 5 sân nghỉ giữa ngày (trường `sessions`). Trang thật khớp hoàn toàn với `crawled-venues.json`.
 - **Version `55be9cab-97a3-4880-bc67-646b03486af3`** (25/12/2026, `venue_add_2`): thêm 231 sân đã xem ảnh từng sân, tổng **426 sân, 1.199 ảnh** (đã bỏ 92 ảnh lạc đề của các sân cũ).
   - Antigravity kiểm tra toàn bộ (`docs/antigravity-report.md`). Đã sửa: ô tìm sân, tọa độ Hà Nội khi đăng sân, giờ chưa có giá, đọc từng thông báo, SĐT chủ kèo trong Lịch của tôi, ảnh sai môn, bảng giá trong admin, vài chỗ tràn chữ. Câu về dịch vụ AI chuyển từ khung Hỏi đáp sang trang Quyền riêng tư.
-  - Chưa làm: chủ sân tự sửa giá sau khi đăng. Nhãn môn trên trang chủ 3D tự ẩn khi đè lên tiêu đề là cố ý. Bản đồ trên điện thoại đã thử lại, hiện ngay.
+  - Nhãn môn trên trang chủ 3D tự ẩn khi đè lên tiêu đề là cố ý. Bản đồ trên điện thoại đã thử lại, hiện ngay.
   - Sửa giờ 59 sân mở cả ngày đang ghi nhầm 06:00–22:00; 22 sân không có giờ thì không ghi giờ. Bỏ "2 sân" và tiện ích điền sẵn. Gỡ sân tennis 7 Tôn Thất Thuyết vì đã đóng cửa vĩnh viễn.
   - Máy chủ làm một lần, không đụng sân đã có chủ hoặc đã có giá, không trả lại sân admin đã xóa.
   - Sửa 3 lỗi: vẫn vào được kèo đã chơi xong; người lạ biết mã là đọc được chat hỗ trợ của người khác; admin xóa trình độ làm mất mã khôi phục.

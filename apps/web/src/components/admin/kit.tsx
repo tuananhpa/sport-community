@@ -4,6 +4,7 @@ import { ImagePlus, Pencil, Search, Star, Trash2, X } from "lucide-react";
 import type { AdminData } from "@/lib/types";
 import { minToHHMM } from "@/lib/pricing";
 import { uploadImage } from "@/lib/upload";
+import { HALF_HOURS } from "@/components/PriceRows";
 import { thumb } from "@/lib/venue";
 import { Sheet, btn, card, cx, field, useToast } from "@/components/ui";
 
@@ -14,7 +15,6 @@ export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = () => useContext(DeskContext)!;
 
 export const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
-export const HALF_HOURS = Array.from({ length: 49 }, (_, i) => i * 30);
 
 export function Field({ label, hint, children, wide }: { label: string; hint?: string; children: (id: string) => React.ReactNode; wide?: boolean }) {
   const id = useId();
@@ -90,7 +90,7 @@ export function Row({ pic, title, sub, tags, onEdit, extra, remove }: { pic?: Re
 
 /** Photos of a venue: add from this computer, reorder, take away. The first one is the cover. */
 export function Photos({ label, value, onChange, max, cover }: { label: string; value: string[]; onChange: (f: (v: string[]) => string[]) => void; max: number; cover?: boolean }) {
-  const { adminKey } = useDesk();
+  const adminKey = useContext(DeskContext)?.adminKey; // an owner uploads with their own sign-in
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

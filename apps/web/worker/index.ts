@@ -15,6 +15,8 @@ import { TTL, check, empty, hmac, mayRequest, newCode, readToken, same, signToke
 import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site } from "./site";
 import { cloudinaryReady, uploadToCloudinary } from "./cloudinary";
+import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
+import type { SyncEnv } from "./sync";
 
 export { Desk, Site };
 
@@ -46,11 +48,20 @@ type Env = {
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;
   CLOUDINARY_FOLDER?: string;
-};
+} & NotifyEnv & SyncEnv;
+type Run = { waitUntil(p: Promise<unknown>): void };
 type Storage = { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; setAlarm(t: number): Promise<void>; deleteAll(): Promise<void> };
 type Ctx = { storage: Storage; blockConcurrencyWhile<T>(f: () => Promise<T>): Promise<T> };
 
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+/** The largest real request is a new venue, a few kB. */
+const MAX_BODY = 100_000;
+const bodyOf = async (req: Request) => {
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return null;
+  const t = await req.text().catch(() => "");
+  if (t.length > MAX_BODY) return null;
+  try { const x = JSON.parse(t) as unknown; return x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null; } catch { return null; }
+};
 
 /** One object per phone number (and per IP), so counting tries and sends can never race. */
 export class OtpGate {
@@ -242,8 +253,8 @@ async function reply(url: URL, r: Response): Promise<Response> {
 }
 
 /** Everything people do in the app. The browser sends { op, ... } and gets the fresh state back. */
-async function app(req: Request, env: Env, url: URL): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response> {
+  const body = await bodyOf(req);
   const op = String(body?.op ?? "");
   // "phone-proved" and `ai` are only ever filled in here, never taken from the browser.
   if (!body || !op || op === "phone-proved" || "ai" in body) return json({ error: "Yêu cầu không hợp lệ." }, 400);
@@ -251,6 +262,7 @@ async function app(req: Request, env: Env, url: URL): Promise<Response> {
   const spend = async (key: string, max: number) => (await gate(env, key, { op: "request", max, cooldown: 0 })).ok;
   if (op === "login" && !((await spend(`login:${ip}`, 40)) && (await spend(`login:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 20)))) return tooMany();
   if (op === "reset-password" && !((await spend(`reset:${ip}`, 10)) && (await spend(`reset:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 5)))) return tooMany();
+  if (op === "change-password" && !(await spend(`password:${ip}`, 20))) return tooMany();
   if (op === "register" && !(await spend(`register:${ip}`, 20))) return tooMany();
   if ((op === "contact" || op === "lead") && !(await spend(`contact:${ip}`, 8))) return tooMany();
   const call = { ...body, token: session(req), sms: ready(env) };
@@ -273,7 +285,11 @@ async function app(req: Request, env: Env, url: URL): Promise<Response> {
     const { phone: _p, token: _t, ...rest } = data;
     return json({ ...rest, smsSent });
   }
-  return reply(url, await site(env, "run", call));
+  const done = await site(env, "run", call);
+  const news = newsOf(op);
+  // At most 30 an hour, so a flood of messages does not flood the phone too.
+  if (done.ok && news) run.waitUntil(spend("telegram:all", 30).then((ok) => ok && telegram(env, `${news}\n${url.origin}/admin/`)));
+  return reply(url, done);
 }
 
 async function images(req: Request, env: Env, url: URL): Promise<Response> {
@@ -287,6 +303,10 @@ async function images(req: Request, env: Env, url: URL): Promise<Response> {
   if (req.method !== "POST" || url.pathname !== "/api/img") return json({ error: "not_found" }, 404);
   const admin = req.headers.has("authorization");
   if (admin && !(await adminGate(req, env))) return json({ error: "Mã admin không đúng." }, 401);
+  // Asked before anything is read or stored: only people who are signed in may add photos, and only so many an hour.
+  const by = admin ? "admin" : ((await (await env.SITE.get(env.SITE.idFromName("site")).fetch("https://site/who", { headers: { "x-session": session(req) ?? "" } })).json()) as { id?: string }).id;
+  if (!by) return json({ error: "Bạn cần đăng nhập trước.", code: "login" }, 401);
+  if (!admin && !(await gate(env, `img:${by}`, { op: "request", max: 40, cooldown: 0 })).ok) return tooMany();
   if (Number(req.headers.get("content-length") ?? 0) > MAX_IMAGE) return json({ error: "Ảnh quá nặng, tối đa 1,5 MB." }, 413);
   const bytes = new Uint8Array(await req.arrayBuffer());
   if (bytes.length > MAX_IMAGE) return json({ error: "Ảnh quá nặng, tối đa 1,5 MB." }, 413);
@@ -314,11 +334,21 @@ async function adminGate(req: Request, env: Env) {
 async function admin(req: Request, env: Env): Promise<Response> {
   if (!strong(env.ADMIN_KEY)) return json({ error: "Trang admin chưa bật. Cần đặt ADMIN_KEY trên máy chủ, xem README.", code: "not_configured" }, 503);
   if (!(await adminGate(req, env))) return json({ error: "Mã admin không đúng.", code: "key" }, 401);
-  return site(env, "admin", (await req.json().catch(() => ({}))) as object);
+  const body = (await bodyOf(req)) ?? {};
+  const done = await site(env, "admin", body);
+  if (body.op !== "reply-inbox" || !done.ok) return done;
+  const { mail: m, ...rest } = (await done.json()) as { mail?: { to: string; text: string } };
+  return json({ ...rest, mailed: !!m && (await mail(env, m.to, "Sport Community trả lời tin nhắn của bạn", m.text)) });
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  /** Every three days: sends what Supabase has not got yet, and keeps the free project from going to sleep. */
+  async scheduled(_: unknown, env: Env): Promise<void> {
+    const r = (await (await env.SITE.get(env.SITE.idFromName("site")).fetch("https://site/sync")).json()) as { ready: boolean; ok: boolean; left: number };
+    console.log(JSON.stringify({ at: "sync.cron", ...r }));
+    if (r.ready && !r.ok) await telegram(env, `Chưa lưu được dữ liệu sang Supabase, còn ${r.left} mục đang chờ.`);
+  },
+  async fetch(req: Request, env: Env, run: Run = { waitUntil: () => {} }): Promise<Response> {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     if (/^\/api\/(chat|places)(\/|$)/.test(url.pathname)) {
@@ -330,7 +360,7 @@ export default {
       if (req.method !== "GET" && (req.headers.get("origin") ?? url.origin) !== url.origin) return json({ error: "origin" }, 403);
       if (url.pathname.startsWith("/api/img")) return images(req, env, url);
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
-      return url.pathname === "/api/admin" ? admin(req, env) : url.pathname === "/api/app" ? app(req, env, url) : json({ error: "not_found" }, 404);
+      return url.pathname === "/api/admin" ? admin(req, env) : url.pathname === "/api/app" ? app(req, env, url, run) : json({ error: "not_found" }, 404);
     }
     if (url.pathname === "/api/otp/status") return json({ ready: ready(env) });
     if (req.method !== "POST" || !/^\/api\/otp\/(send|verify)$/.test(url.pathname)) return json({ error: "not_found" }, 404);

@@ -307,3 +307,69 @@ describe("notifications", () => {
     expect((await snap(host.token)).notices.every((x) => x.read)).toBe(true);
   });
 });
+
+describe("the owner's own prices", () => {
+  const PIC = "/assets/venues/a.jpg";
+  const day = (over: object = {}) => ({ dayType: "weekday", from: 360, to: 1320, price: 100_000, ...over });
+  const open = async () => {
+    const o = await join("Chủ Sân", "0903456789");
+    const { slug } = await run({ op: "add-venue", token: o.token, venue: { name: "Sân Của Tôi", address: "12 Lê Lợi, Quận 1", district: "Quận 1", sport: "tennis", photos: [PIC], open: 360, close: 1320 } });
+    await db.manage({ op: "put-venue", id: slug as string, data: { status: "published" } });
+    const set = (body: object = {}, token = o.token) => run({ op: "set-prices", token, venueSlug: slug, open: 360, close: 1320, rules: [day()], priceBoards: [PIC], ...body });
+    const mine = async () => (await snap()).venues.find((v) => v.slug === slug)!;
+    return { ...o, slug: slug as string, set, mine };
+  };
+  it("shows at once, keeps the venue published, and is what the next booking costs", async () => {
+    const o = await open();
+    await o.set({ rules: [day({ from: 1020, price: 200_000 }), day({ to: 1020 })] });
+    expect(await o.mine()).toMatchObject({ status: "published", ownerId: o.id, name: "Sân Của Tôi", rules: [{ from: 360, price: 100_000 }, { from: 1020, price: 200_000 }] });
+    const p = await join("Người Chơi", "0912345679");
+    const v = await o.mine();
+    await run({ op: "book", token: p.token, venueSlug: o.slug, courtId: bookableCourts(v)[0].id, date: "2026-12-25", start: 990, slots: 2 });
+    expect((await snap(p.token)).bookings[0].total).toBe(150_000);
+    await o.set({ rules: [day({ price: 500_000 })] });
+    expect((await snap(p.token)).bookings[0].total).toBe(150_000);
+  });
+  it("only listens to the owner", async () => {
+    const o = await open(), other = await join("Người Lạ", "0912345679");
+    await expect(o.set({}, other.token)).rejects.toThrow(/Không tìm thấy/);
+    await expect(o.set({}, "")).rejects.toThrow(/đăng nhập/);
+    await expect(o.set({ venueSlug: (await snap()).venues.find((v) => !v.ownerId)!.slug })).rejects.toThrow(/Không tìm thấy/);
+    expect((await o.mine()).rules).toEqual([]);
+  });
+  it("refuses a list that cannot be right, and leaves the old one", async () => {
+    const o = await open();
+    await o.set();
+    for (const [body, why] of [
+      [{ rules: [day(), day({ from: 600, to: 720 })] }, /trùng/], [{ rules: [day({ to: 1380 })] }, /ngoài giờ/], [{ rules: [day({ price: 500 })] }, /10.000đ/],
+      [{ rules: [day({ from: 720, to: 600 })] }, /trước giờ kết thúc/], [{ rules: [day({ from: 375 })] }, /30 phút/], [{ priceBoards: ["https://evil.test/a.jpg"] }, /ảnh bảng giá/], [{ open: 1320, close: 360 }, /trước giờ đóng/],
+    ] as const) await expect(o.set(body)).rejects.toThrow(why);
+    expect((await o.mine()).rules).toEqual([day()]);
+  });
+  it("can go back to having no price", async () => {
+    const o = await open();
+    await o.set();
+    await o.set({ rules: [], priceBoards: [] });
+    expect((await o.mine()).rules).toEqual([]);
+    expect((await o.mine()).priceBoards).toBeUndefined();
+  });
+});
+
+describe("what is left of a person", () => {
+  it("signs other devices out when the password changes", async () => {
+    const a = await join("Minh Anh", "0901234568");
+    const { token: phone } = await run({ op: "login", phone: "0901234568", pass: "matkhau123" });
+    await run({ op: "change-password", token: a.token, currentPass: "matkhau123", newPass: "matkhaumoi9" });
+    expect(await db.who(phone!)).toBeNull();
+    expect((await db.who(a.token))?.id).toBe(a.id);
+  });
+  it("takes messages to the admin, and the number in reports, away with the account", async () => {
+    const a = await join("Minh Anh", "0901234568"), b = await join("Bảo", "0912345679");
+    await run({ op: "contact", token: a.token, text: "Cho mình hỏi" });
+    await run({ op: "report", token: b.token, userId: a.id, reason: "Không đến" });
+    await run({ op: "delete-me", token: a.token });
+    const all = db.admin();
+    expect(JSON.stringify([all.inbox, all.users])).not.toMatch(/0901234568|Cho mình hỏi/);
+    expect(all.inbox).toHaveLength(1);
+  });
+});

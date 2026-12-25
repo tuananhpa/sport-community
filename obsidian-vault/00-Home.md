@@ -8,12 +8,14 @@
 - [[01-Architecture]] — Stack kỹ thuật, cấu trúc thư mục, Durable Objects, API
 - [[02-Product-Rules]] — Toàn bộ luật nghiệp vụ (kèo, hồ sơ, GPS an toàn, lịch, chat)
 - [[03-Copywriting-And-AI-Rules]] — Quy tắc câu chữ, cấm lời nhắc nhỏ, pháp lý dễ hiểu
+- [[05-Security-And-Supabase]] — Ai thấy gì, bảng và RLS trên Supabase, khóa, Telegram, Resend, lịch 3 ngày
 - [[04-Deploy-And-Ops]] — Lệnh test, build tĩnh Windows, Cloudflare Workers `tuananhha1710@gmail.com`
 
 ## Đang ở đâu (25/12/2026)
 - Bản mới **đã lên mạng và đã push**: version `9c0c0fac-a524-4348-942b-7c0d5a5ba031`. Chi tiết ở [[04-Deploy-And-Ops]].
 - 2 luật đang chạy: số chủ kèo chỉ hiện cho người đã vào kèo; phần báo người thân đang tạm ẩn.
-- Việc chưa làm: chủ sân tự sửa giá sau khi đăng (hiện phải nhắn admin); gọi hỏi lại các số trong `huong-dan-sua.md`; tìm ảnh thật cho Sân Tennis Mega Ruby Khang Điền và các sân mới chỉ có 1–2 ảnh.
+- **Đang đưa lên Production, chưa deploy** (25/12/2026): vá bảo mật, chủ sân tự sửa giá, đồng bộ Supabase, Telegram, Resend, lịch 3 ngày. Việc còn lại ở [[05-Security-And-Supabase]].
+- Việc chưa làm: gọi hỏi lại các số trong `huong-dan-sua.md`; tìm ảnh thật cho Sân Tennis Mega Ruby Khang Điền và các sân mới chỉ có 1–2 ảnh.
 - AI khác kiểm tra: việc ở `docs/antigravity-check.md`, kết quả ở `docs/antigravity-report.md`.
 
 ## Tóm tắt 30 giây

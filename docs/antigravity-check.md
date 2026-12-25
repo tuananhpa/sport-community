@@ -1,36 +1,31 @@
-# Việc cho Antigravity: kiểm tra toàn bộ Sport Community
+# Việc cho Antigravity: test trước khi lên Production
 
-Đọc `AGENTS.md` và `obsidian-vault/00-Home.md` đến `04` trước.
+Bạn là người kiểm thử. Đọc `AGENTS.md` và `obsidian-vault/00-Home.md` đến `04` trước.
 
 ## Giới hạn
 - Chỉ kiểm tra và viết báo cáo. **Không sửa code, không commit, không push, không deploy.**
-- Chỉ dùng `http://localhost:8788`. Không tạo tài khoản, kèo hay tin nhắn trên trang thật.
-- Không gọi điện, không đoán số điện thoại, không thêm sân hay kèo giả vào dữ liệu dự án.
-- Không in nội dung `.dev.vars` và `.env.local` ra báo cáo.
+- Chỉ dùng `http://localhost:8788` (dữ liệu trống, đang chạy sẵn, đừng tắt). Không thử gì trên trang thật, Supabase thật hay bot Telegram thật.
+- **Không mở `.dev.vars`, `.env.local`**, không in khóa nào ra báo cáo.
+- Mã admin của bản thử: `local-only-admin-test-key-8788-aaaa`. Mỗi giờ chỉ đăng ký được 20 tài khoản, dùng tối đa 8.
 
-## 1. Lệnh
-Trong `apps/web`: `npm test`, `npx tsc --noEmit`. Bản thử đang chạy sẵn ở `http://localhost:8788` với dữ liệu trống, đừng tắt. Từ thư mục gốc chạy một lần:
-```powershell
-$env:ADMIN_KEY='local-only-admin-test-key-8788-aaaa'; node tools/e2e-local.mjs http://localhost:8788
-```
-Mã trên chỉ dùng cho bản thử này, cũng là mã vào trang `/admin/`. Nếu báo đăng ký quá nhiều thì ghi lại, đừng chạy lại liên tục.
+## 1. Lộ thông tin khách hàng (quan trọng nhất)
+Tạo A (chủ kèo), B (vào kèo), C (người lạ). Xem phần trả về của `/api/app` trong tab Network, không chỉ nhìn màn hình.
+1. C và khách chưa đăng nhập có thấy số điện thoại của A, B ở bất cứ đâu không? Thử cả khi mở thẳng đường dẫn kèo riêng.
+2. C có đọc được tin nhắn nhóm, tin nhắn hỗ trợ, lượt đặt sân (tên, số, mã chuyển khoản) của người khác không? Thử đổi `id`, `look`, `thread` trong yêu cầu.
+3. C có sửa, hủy, xóa được kèo, lượt đặt, sân, giá của người khác không?
+4. Tải ảnh qua `/api/img` khi chưa đăng nhập, ảnh giả đuôi, ảnh quá 1,5 MB.
+5. B xóa tài khoản: vào `/admin/` xem còn sót tên, số, tin nhắn của B không.
+6. Đổi mật khẩu ở một trình duyệt thì trình duyệt kia có bị đăng xuất không.
+7. Đọc `supabase/migrations/20261225000000_app_store.sql`, `apps/web/worker/sync.ts`, `apps/web/worker/notify.ts`, `apps/web/public/_headers`: tìm cách nào để người dùng khóa công khai (`anon`) đọc hoặc ghi được dữ liệu, hoặc để thông tin khách lọt sang Telegram, nhật ký máy chủ.
 
-## 2. Mở trình duyệt, thử ở 390×844 và 1440×900
-1. Trang chủ: phim 3D, hai nút Tìm sân và Tìm kèo, bảy môn, bốn sân giới thiệu, câu hay hỏi, chân trang.
-2. Tìm sân: tìm không dấu ("binh thanh"), lọc môn, lọc khu vực, Xem thêm sân, bản đồ, Gần tôi.
-3. Trang một sân (thử 10 sân, đủ 7 môn và 3 tỉnh): ảnh đúng là sân, địa chỉ, gọi, Zalo, chỉ đường, giờ mở cửa.
-4. Đăng ký, lưu mã khôi phục, đăng xuất, đăng nhập, quên mật khẩu bằng mã, đổi mật khẩu.
-5. Hồ sơ của tôi: chọn môn, vị trí, tối đa 3 khu vực, ẩn hoặc hiện số điện thoại.
-6. Mở kèo bằng tài khoản A. Dùng cửa sổ ẩn danh cho tài khoản B: tìm kèo, vào kèo, thấy số chủ kèo sau khi vào (trước đó không thấy), chat nhóm, bình chọn, hủy tham gia.
-7. A: mời ra, chuyển chủ kèo, hủy cả kèo. Thử hàng chờ khi kèo đầy, và lần vào thứ tư trong ngày.
-8. Lịch của tôi (tuần, tháng), thông báo, tìm người chơi, mời người chơi.
-9. Chủ sân: thêm sân, đợi duyệt, nhập giá, xem lịch, nhận đặt sân. Admin: duyệt sân, sửa sân, trả lời Liên hệ.
-10. Chia tiền đang tạm đóng (đúng như vậy). Hỏi đáp, Liên hệ, Quyền riêng tư, Điều khoản, trang 404.
+## 2. Chủ sân tự sửa giá (mới)
+`/quan-ly/san/`, nút Nhập giá hoặc Sửa giá, ở 390×844 và 1440×900: giờ mở cửa, thêm và bỏ khung giờ, trùng giờ, ngoài giờ mở cửa, giá quá thấp, thiếu ảnh bảng giá, bỏ hết giá, tải lại trang. Trang sân và lượt đặt mới phải theo giá mới, lượt đặt cũ giữ giá cũ.
 
-Ở mỗi trang xem thêm: chữ bị cắt, tràn ngang, nút bấm không ăn, lỗi đỏ trong console, câu chữ trái với `AGENTS.md` mục 1.
+## 3. Các luồng chính còn chạy
+Trang chủ 3D, tìm sân, bản đồ, đăng ký, đăng nhập, quên mật khẩu, mở kèo, vào kèo, chat, đặt sân, chủ sân xác nhận, admin duyệt sân. Xem console có lỗi đỏ, nhất là lỗi "Content Security Policy".
 
-## 3. Báo cáo
-Ghi vào `docs/antigravity-report.md`:
-- Bảng kết quả từng mục ở trên: Đạt, Lỗi, hoặc Chưa thử được (kèm lý do). Không ghi Đạt cho thứ chưa mở ra xem.
-- Mỗi lỗi: trang, các bước làm lại, thấy gì, đáng lẽ phải thế nào, mức độ (nặng, vừa, nhẹ), tệp nghi ngờ.
+## 4. Báo cáo
+Ghi đè `docs/antigravity-report.md`:
+- Bảng kết quả từng mục: Đạt, Lỗi, hoặc Chưa thử được (kèm lý do). Không ghi Đạt cho thứ chưa tự thử.
+- Mỗi lỗi: các bước làm lại, thấy gì, đáng lẽ thế nào, mức độ (nặng, vừa, nhẹ), tệp và dòng nghi ngờ.
 - Dòng cuối cùng của tệp ghi đúng chữ: `XONG`

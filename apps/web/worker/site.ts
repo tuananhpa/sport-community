@@ -8,7 +8,9 @@ import { bookableCourts, cleanAddress, cleanDescription } from "../src/lib/venue
 import { FEATURES } from "../src/lib/features";
 import { rsvp, type Member } from "../src/lib/match";
 import { looksFake, normalizePhone } from "../src/lib/phone";
-import { dayTypeOf, minToHHMM, rangePrice, type PriceRule } from "../src/lib/pricing";
+import { isEmail } from "./notify";
+import { Outbox, syncReady, type SyncEnv } from "./sync";
+import { dayTypeOf, minToHHMM, rangePrice, type PriceRule, priceListError } from "../src/lib/pricing";
 import { openNeeds, positionOf, type Need, type SportProfile } from "../src/lib/skills";
 import type { AdminData, AdminImage, Booking, Chat, Contact, Inbox, Invite, InviteStatus, Match, Me, Message, Notice, Poll, Role, Snapshot, SupportMessage } from "../src/lib/types";
 
@@ -464,6 +466,8 @@ export class SiteDb {
         const nextCode = this.genRecoveryCode();
         const nextData: UserData = { ...data, recoveryHash: await sha(`${newSalt}:${this.cleanRecovery(nextCode)}`) };
         this.sql.exec("UPDATE users SET salt=?, hash=?, data=? WHERE id=?", newSalt, newHash, JSON.stringify(nextData), u.id);
+        // Whoever else is signed in to this account has to know the new password.
+        this.sql.exec("DELETE FROM sessions WHERE user=? AND token<>?", u.id, await sha(c.token ?? ""));
         return { recoveryCode: nextCode };
       }
       case "new-recovery": {
@@ -650,6 +654,21 @@ export class SiteDb {
         return {};
       }
 
+      case "set-prices": {
+        const v = this.venue(String(c.venueSlug ?? ""));
+        if (!v || v.ownerId !== u.id) throw new Fail("Không tìm thấy sân.", "gone", 404);
+        const open = int(c.open, 0, 1410, v.open), close = int(c.close, 0, 1440, v.close);
+        const rules = (Array.isArray(c.rules) ? (c.rules as PriceRule[]) : []).slice(0, 12).map((r): PriceRule => ({ dayType: r?.dayType === "weekend" ? "weekend" : "weekday", from: int(r?.from, 0, 1440), to: int(r?.to, 0, 1440), price: int(r?.price, 0, 50_000_000) })).sort((a, b) => a.dayType.localeCompare(b.dayType) || a.from - b.from);
+        const boards = photos(c.priceBoards, 6);
+        const wrong = [open, close, ...rules.flatMap((r) => [r.from, r.to])].some((m) => m % 30) ? "Giờ phải tròn 30 phút." : priceListError(rules, open, close, boards.length);
+        if (wrong) throw new Fail(wrong);
+        const { noHours: _, sessions, priceBoards: __, ...rest } = v;
+        const same = open === v.open && close === v.close;
+        // Bookings already made keep the total they were made with.
+        this.putVenue({ ...rest, open, close, rules, courts: rules.length ? bookableCourts(v) : v.courts, ...(boards.length ? { priceBoards: boards } : {}), ...(same && sessions ? { sessions } : {}), ...(same && v.noHours && !rules.length ? { noHours: true } : {}) });
+        return {};
+      }
+
       case "book": case "owner-add": {
         const v = this.venue(String(c.venueSlug ?? ""));
         const owner = c.op === "owner-add";
@@ -824,6 +843,17 @@ export class SiteDb {
     this.sql.exec("DELETE FROM invites WHERE to_id=? OR from_id=?", id, id);
     this.sql.exec("DELETE FROM notices WHERE user=?", id);
     this.sql.exec("DELETE FROM sessions WHERE user=?", id);
+    // What they wrote to the admin carries their name and number, so it goes too. Reports about them stay, without the number.
+    const phone = this.user(id)?.phone;
+    this.sql.exec("DELETE FROM inbox WHERE id IN (SELECT substr(k, 14) FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?)", id);
+    this.sql.exec("DELETE FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?", id);
+    this.sql.exec("DELETE FROM support_msgs WHERE thread=? OR user=?", id, id);
+    if (phone) {
+      this.sql.exec("DELETE FROM inbox WHERE reach=? AND kind<>'report'", phone);
+      this.sql.exec("UPDATE inbox SET name='Tài khoản đã xóa', reach='' WHERE reach=?", phone);
+      this.sql.exec("UPDATE inbox SET text=replace(text, ?, 'đã xóa') WHERE instr(text, ?)>0", phone, phone);
+    }
+    this.sql.exec("DELETE FROM rsvp_log WHERE user_id=?", id);
     this.sql.exec("UPDATE venues SET owner='' WHERE owner=?", id);
     this.sql.exec("DELETE FROM users WHERE id=?", id);
   }
@@ -951,7 +981,7 @@ export class SiteDb {
         this.sql.exec("UPDATE inbox SET done=1 WHERE id=?", id);
         const owner = this.user(th);
         if (owner) this.notify(owner.id, "Admin đã trả lời tin nhắn hỗ trợ của bạn", "/lien-he/");
-        return {};
+        return isEmail(String(item.reach ?? "")) ? { mail: { to: item.reach, text: replyText } } : {};
       }
       case "del-inbox": this.sql.exec("DELETE FROM inbox WHERE id=?", id); return {};
       case "del-image": {
@@ -979,10 +1009,19 @@ const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { sta
 
 export class Site {
   private db: SiteDb;
-  constructor(ctx: { storage: { sql: Sql } }) { this.db = new SiteDb(ctx.storage.sql); }
+  private out: Outbox;
+  constructor(private ctx: { storage: { sql: Sql; getAlarm(): Promise<number | null>; setAlarm(t: number): Promise<void> } }, private env: SyncEnv = {}) {
+    this.db = new SiteDb(ctx.storage.sql);
+    this.out = new Outbox(ctx.storage.sql);
+  }
+  /** Changes leave a few seconds after they are made, so nobody waits for them. */
+  private async later(ms = 3000) { if (syncReady(this.env) && this.out.left() && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + ms); }
+  async alarm() { if (!(await this.out.flush(this.env)).ok) await this.later(5 * MIN); }
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     try {
+      if (url.pathname === "/who") return json({ id: (await this.db.who(req.headers.get("x-session") ?? undefined))?.id });
+      if (url.pathname === "/sync") return json({ ready: syncReady(this.env), ...(await this.out.flush(this.env)) });
       if (url.pathname === "/image") {
         if (req.method === "GET") {
           const i = this.db.image(url.searchParams.get("id") ?? "");
@@ -996,11 +1035,11 @@ export class Site {
       if (url.pathname === "/venues") return json(this.db.snapshot(null, false).venues);
       if (url.pathname === "/admin") {
         const out = c.op === "all" ? {} : await this.db.manage(c);
-        if (c.op !== "all") this.db.rev++;
+        if (c.op !== "all") { this.db.rev++; await this.later(); }
         return json({ ...out, all: this.db.admin() });
       }
       const out = c.op === "sync" ? {} : await this.db.run(c);
-      if (c.op !== "sync") this.db.rev++;
+      if (c.op !== "sync") { this.db.rev++; await this.later(); }
       const u = await this.db.who(out.token === undefined ? c.token : (out.token ?? undefined));
       if (c.op === "sync" && c.rev === this.db.rev && (c.as ?? "") === (u?.id ?? "")) return json({ same: true });
       // The venue list is most of the answer and rarely changes, so a browser that already has it does not get it again.

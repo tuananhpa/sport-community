@@ -44,7 +44,10 @@ Liên kết: [[00-Home]] · [[01-Architecture]] · [[03-Copywriting-And-AI-Rules
 - **Ảnh sân:** ảnh đầu phải thấy mặt sân đúng môn. Bỏ ảnh ăn uống, xe cộ, thú cưng, chân dung.
 - **Giờ chưa có giá** thì không bấm đặt được, trang báo "Sân chưa có giá thứ 7, chủ nhật" hoặc "thứ 2 đến thứ 6".
 - **Tọa độ khi đăng sân** phải nằm trong 60 km quanh khu vực đã chọn (cả Hà Nội, Đồng Nai).
-- **Chủ sân muốn đổi giá hay thông tin** sau khi đăng thì nhắn admin; chưa có chỗ tự sửa.
+- **Chủ sân tự sửa giờ mở cửa và giá** ở `/quan-ly/san/` (nút Sửa giá, Nhập giá), hiện ngay, không cần duyệt lại. Tên, địa chỉ, ảnh sân thì vẫn nhắn admin.
+  - Khung giờ không trùng nhau, nằm trong giờ mở cửa, tròn 30 phút, giá từ 10.000đ; có giá thì phải có ảnh bảng giá. Bỏ hết khung giờ thì sân về "chưa có giá". Lượt đã đặt giữ giá cũ.
+  - Luật kiểm tra nằm ở `priceListError` (`src/lib/pricing.ts`), màn hình và máy chủ dùng chung.
+- **Đổi mật khẩu** thì các thiết bị khác bị đăng xuất. **Xóa tài khoản** thì tin nhắn gửi admin và số điện thoại trong báo cáo cũng mất.
 - **Trang một sân:** mỗi việc một nút (gọi, Zalo, chỉ đường, rủ người chơi). Không hiện tọa độ.
 - Sân chưa có giá và/hoặc chưa có SĐT hiển thị **in đậm**, luôn kèm vị trí sân + bản đồ Google Maps.
 - Trang **Liên hệ admin** (`/lien-he/`) hoạt động như **khung chat**: người dùng nhắn và nhận phản hồi trực tiếp từ admin trong cùng hội thoại. Khách chưa đăng nhập chỉ mở được cuộc chat của chính máy mình.
