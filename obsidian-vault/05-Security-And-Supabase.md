@@ -18,6 +18,7 @@ Trình duyệt → Worker (`/api/*`) → `Site` (SQLite trong Durable Object) �
 
 ## Bảng và RLS (`supabase/migrations/20261225000000_app_store.sql`)
 - Project `fzjufpoouopqqdwaweqh`. **Đã chạy trên Supabase thật ngày 25/12/2026**, thử bằng khóa công khai: không thấy bảng nào, không gọi được hàm nào. Cảnh báo "RLS bật mà không có policy" là cố ý.
+- Xem dữ liệu trên Supabase: Table Editor mở sẵn `public` nên trông như trống, đổi ô **schema** sang `app`. Chỉ xem, không sửa ở đây: trang không đọc ngược từ Supabase.
 - 13 bảng nằm trong schema `app`, không phải `public`, nên API công khai của Supabase không nhìn thấy.
 - RLS bật ở mọi bảng, không có policy nào, và mọi quyền của `anon`, `authenticated`, `service_role` bị thu lại.
 - Cửa duy nhất là hàm `public.sync_apply`, chỉ `service_role` gọi được, chỉ ghi, không đọc ra được.
@@ -56,7 +57,6 @@ Thiếu khóa nào thì phần đó tự tắt, trang vẫn chạy.
 - Ảnh hỏng trên Chrome mới vì máy chủ chưa cho qua `image/jxl`. Đổi phần ảnh thì phải thử bằng trình duyệt mới nhất, không chỉ bằng `curl`.
 
 ## Còn lại
-1. `ADMIN_KEY` trên máy chủ đang bị từ chối (chưa đủ 20 ký tự), nên trang admin còn đóng.
-2. `TELEGRAM_API` chưa đặt trên máy chủ. `TELEGRAM_CHAT_ID` đã có.
-3. Resend cần khóa và tên miền riêng.
-4. So số dòng hai bên thỉnh thoảng. Ngày 25/12/2026 khớp: 2 người dùng, 426 sân.
+1. Resend cần khóa và tên miền riêng.
+2. Kho GitHub còn công khai (25/12/2026), nên chuyển sang riêng tư.
+3. So số dòng hai bên thỉnh thoảng. Ngày 25/12/2026 khớp: 2 người dùng, 426 sân.

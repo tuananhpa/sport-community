@@ -14,7 +14,7 @@
 ## Đang ở đâu (25/12/2026)
 - Bản mới **đã lên mạng và đã push**: version `4ec4ec1d-0206-40f6-b1e8-bd2b470a3c70`. Chi tiết ở [[04-Deploy-And-Ops]].
 - 2 luật đang chạy: số chủ kèo chỉ hiện cho người đã vào kèo; phần báo người thân đang tạm ẩn.
-- **Đã lên Production** (25/12/2026): vá bảo mật, chủ sân tự sửa giá, đồng bộ Supabase, lịch 3 ngày. Còn chờ khóa: `ADMIN_KEY` (đủ 20 ký tự), `TELEGRAM_API`, Resend. Xem [[05-Security-And-Supabase]].
+- **Đã lên Production** (25/12/2026): vá bảo mật, chủ sân tự sửa giá, đồng bộ Supabase, lịch 3 ngày. Đã đặt đủ khóa admin và Telegram; còn chờ Resend. Xem [[05-Security-And-Supabase]].
 - Việc chưa làm: gọi hỏi lại các số trong `huong-dan-sua.md`; tìm ảnh thật cho Sân Tennis Mega Ruby Khang Điền và các sân mới chỉ có 1–2 ảnh.
 - AI khác kiểm tra: việc ở `docs/antigravity-check.md`, kết quả ở `docs/antigravity-report.md`.
 
