@@ -6,15 +6,16 @@ import type { Snapshot } from "./types";
 import { sqlite } from "./test-sqlite";
 
 const TOKEN = "123:bot-token-for-tests";
-type Sent = { method: string; body: { chat_id?: string; text?: string; url?: string; secret_token?: string; reply_markup?: unknown } };
+type Sent = { method: string; body: { phone_number?: string; code?: string; ttl?: number; chat_id?: string; text?: string; url?: string; secret_token?: string; reply_markup?: unknown } };
 function setup(over: Record<string, string> = {}) {
   const sent: Sent[] = [], store: string[] = [];
-  let blocked = false;
+  let blocked = false, noTelegram = false;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (url.includes("cloudinary")) { store.push(`${url} ${String(init.body)}`); return Response.json({ secure_url: `https://res.cloudinary.com/demo/image/upload/v12/sport-community/uploads/${(init.body as FormData).get?.("public_id")}.jpg`, bytes: 3 }); }
     const method = url.split("/").pop()!;
     const body = JSON.parse(String(init.body)) as Sent["body"];
     sent.push({ method, body });
+    if (method === "sendVerificationMessage" && noTelegram) return Response.json({ ok: false, error: "PHONE_NUMBER_NOT_FOUND" });
     if (method === "sendMessage" && blocked) return Response.json({ ok: false }, { status: 403 });
     return Response.json({ ok: true, result: method === "getMe" ? { username: "TestBot" } : true });
   });
@@ -48,10 +49,40 @@ function setup(over: Record<string, string> = {}) {
     if (s.body.link) { await open(chat, s.body.link); await contact(chat, `84${phone.slice(1)}`); }
     return (await call("/api/tg/verify", { phone, code: code() })).body.token!;
   };
-  return { get, sent, store, call, raw, hook, app, contact, open, last, code, prove, later, block: (x: boolean) => { blocked = x; } };
+  return { get, sent, store, call, raw, hook, app, contact, open, last, code, prove, later, block: (x: boolean) => { blocked = x; }, absent: () => { noTelegram = true; } };
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const A = "0903214615", B = "0912345679", PASS = "mat-khau-1";
+
+describe("codes straight to a phone number", () => {
+  const byNumber = (t: ReturnType<typeof setup>) => t.sent.filter((x) => x.method === "sendVerificationMessage");
+  it("needs no bot, and the code signs the person in", async () => {
+    const t = setup({ TELEGRAM_API: "9:another-bot", TELEGRAM_GATEWAY: "gateway-token" });
+    const s = await t.call("/api/tg/start", { phone: A });
+    expect(s.body).toEqual({ sent: true, chat: "Verification Codes" });
+    const [m] = byNumber(t);
+    expect(m.body).toMatchObject({ phone_number: "+84903214615", ttl: 300 });
+    expect(m.body.code).toMatch(/^\d{6}$/);
+    expect(t.sent).toHaveLength(1);
+    const proof = (await t.call("/api/tg/verify", { phone: A, code: m.body.code })).body.token;
+    expect((await t.app({ op: "login-sms", proof, name: "Minh Anh" })).body.snap.me).toMatchObject({ phone: A, verified: "sms" });
+  });
+  it("falls back to the free bot when the number has no Telegram or the person asks for it", async () => {
+    const t = setup({ TELEGRAM_API: "9:another-bot", TELEGRAM_GATEWAY: "gateway-token" });
+    expect((await t.call("/api/tg/start", { phone: B, fresh: true })).body.link).toContain("t.me/TestBot");
+    expect(byNumber(t)).toHaveLength(0);
+    t.absent();
+    expect((await t.call("/api/tg/start", { phone: A })).body.link).toContain("t.me/TestBot");
+  });
+  it("cannot be made to spend without end", async () => {
+    const t = setup({ TELEGRAM_API: "9:another-bot", TELEGRAM_GATEWAY: "gateway-token" });
+    expect((await t.call("/api/tg/start", { phone: A })).status).toBe(200);
+    expect((await t.call("/api/tg/start", { phone: A })).status).toBe(429);
+    for (let i = 0; i < 70; i++) await t.raw("/api/tg/start", { phone: `09032${String(14700 + i * 13)}` }, { "cf-connecting-ip": `10.0.0.${i}` });
+    expect(byNumber(t).length).toBeLessThanOrEqual(60);
+    expect(byNumber(t).length).toBeGreaterThan(40);
+  });
+});
 
 describe("codes over Telegram", () => {
   it("asks for the number in the bot, sends a code, and signs a new person up", async () => {

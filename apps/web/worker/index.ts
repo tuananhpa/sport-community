@@ -15,7 +15,7 @@ import { TTL, check, empty, hmac, mayRequest, newCode, readToken, same, signToke
 import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site, avatarMark } from "./site";
 import { cloudinaryReady, insideUrl, photoFrom, removePhoto, uploadToCloudinary } from "./cloudinary";
-import { askNumber, botName, hookKey, otpKey, sendTgCode, tell, tgReady, type TgUpdate } from "./telegram";
+import { askNumber, botName, hookKey, otpKey, sendByNumber, sendTgCode, tell, tgReady, type TgUpdate } from "./telegram";
 import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
 import type { SyncEnv } from "./sync";
 
@@ -26,6 +26,7 @@ type Env = {
   ASSETS: { fetch(r: Request): Promise<Response> };
   OTP: { idFromName(n: string): unknown; get(id: unknown): Stub };
   OTP_SECRET?: string;
+  TELEGRAM_GATEWAY?: string;
   ESMS_API_KEY?: string;
   ESMS_SECRET_KEY?: string;
   ESMS_BRANDNAME?: string;
@@ -355,13 +356,13 @@ async function admin(req: Request, env: Env, run: Run): Promise<Response> {
 }
 
 const tgSite = async <T>(env: Env, body: unknown) => (await (await site(env, "tg", body)).json()) as T;
-/** Makes a code for this number, keeps only its hash, and sends it to the chat that proved the number. */
-async function codeTo(env: Env, chat: string, phone: string, own = false): Promise<"sent" | "wait" | "failed"> {
+/** Makes a code for this number, keeps only its hash, and sends it to the chat that proved the number, or with no chat to the number itself. */
+async function codeTo(env: Env, chat: string | null, phone: string, own = false): Promise<"sent" | "wait" | "failed"> {
   // Anyone can ask for a code by typing a number. The person who holds the phone has their own allowance, so strangers cannot use it up.
   if (!(await gate(env, `${own ? "tgown" : "tg"}:${phone}`, own ? { op: "request", max: 10, cooldown: 5000 } : { op: "request" })).ok) return "wait";
   const code = newCode();
   await gate(env, `tg:${phone}`, { op: "arm", hash: await hmac((await otpKey(env))!, `tg:${phone}:${code}`) });
-  return (await sendTgCode(env, chat, code)) ? "sent" : "failed";
+  return (await (chat ? sendTgCode(env, chat, code) : sendByNumber(env, phone, code))) ? "sent" : "failed";
 }
 /** Sign-in codes over Telegram: /start asks for one, /verify answers it, /hook is where Telegram itself writes. */
 async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response> {
@@ -405,6 +406,12 @@ async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response
       if (r === "wait") return json({ error: "too_many", retry: 60 }, 429);
       // They may have blocked the bot or left Telegram: start over with the link.
       Object.assign(at, await tgSite<{ nonce?: string }>(env, { op: "start", phone, fresh: true }));
+    }
+    // Each of these costs money, so an hour has a ceiling. Past it, or when the number has no Telegram, the free bot takes over.
+    if (env.TELEGRAM_GATEWAY && !body!.fresh && (await gate(env, "gateway", { op: "request", max: 60, cooldown: 0 })).ok) {
+      const r = await codeTo(env, null, phone);
+      if (r === "sent") return json({ sent: true, chat: "Verification Codes" });
+      if (r === "wait") return json({ error: "too_many", retry: 60 }, 429);
     }
     const name = await botName(env, url.origin);
     return name ? json({ link: `https://t.me/${name}?start=${at.nonce}` }) : json({ error: "telegram" }, 502);

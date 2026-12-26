@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Send } from "lucide-react";
 import { checkTelegram, startTelegram } from "@/lib/otp";
 import { formatPhone, looksFake, normalizePhone } from "@/lib/phone";
-import { btn, cx, field } from "@/components/ui";
+import { Qr, btn, cx, field } from "@/components/ui";
 
 /** Six drawn boxes over one real input, so paste, autofill and screen readers behave. */
 export function CodeBoxes({ id, value, onChange, bad, locked, note }: { id: string; value: string; onChange: (v: string) => void; bad?: boolean; locked?: boolean; note?: string }) {
@@ -19,10 +19,13 @@ export function CodeBoxes({ id, value, onChange, bad, locked, note }: { id: stri
   );
 }
 
+/** The same bot link for a computer without the Telegram app. */
+const onWeb = (link: string) => { const u = new URL(link); return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(`tg://resolve?domain=${u.pathname.slice(1)}&start=${u.searchParams.get("start") ?? ""}`)}`; };
+
 /** Proves a phone number with a code from Telegram. `auto` asks for it without a tap. `onProof` gets the server's word for it and says what went wrong, if anything. */
 export function TelegramCode({ phone: first = "", auto, onProof }: { phone?: string; auto?: boolean; onProof: (proof: string, phone: string) => Promise<string | void> }) {
   const [phone, setPhone] = useState(first);
-  const [at, setAt] = useState<{ link?: string } | null>(null);
+  const [at, setAt] = useState<{ link?: string; chat?: string } | null>(null);
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export function TelegramCode({ phone: first = "", auto, onProof }: { phone?: str
     setCode("");
     setLocked(false);
     setWait(r.link ? 0 : 60);
-    setAt({ link: r.link });
+    setAt({ link: r.link, chat: r.chat });
   };
   const enter = async (v: string) => {
     setCode(v);
@@ -82,8 +85,13 @@ export function TelegramCode({ phone: first = "", auto, onProof }: { phone?: str
             <li>Nhập mã 6 số bạn nhận được vào đây.</li>
           </ol>
           <a href={at.link} target="_blank" rel="noopener noreferrer" className={cx(btn.primary, "mt-4 h-12 w-full")}><ExternalLink size={17} />Mở Telegram</a>
+          <a href={onWeb(at.link)} target="_blank" rel="noopener noreferrer" className={cx(btn.ghost, "mt-2 hidden h-12 w-full sm:inline-flex")}>Mở Telegram trên web</a>
+          <div className="mt-4 hidden items-center gap-4 sm:flex">
+            <Qr value={at.link} size={132} label="Mã QR mở bot Sport Community trong Telegram" />
+            <p className="text-[15px]">Hoặc dùng camera điện thoại quét mã này để mở Telegram trên điện thoại.</p>
+          </div>
         </>
-      ) : <p className="text-[16px]">Mã đã gửi vào Telegram của số <b className="num font-semibold">{formatPhone(clean!)}</b>.</p>}
+      ) : <p className="text-[16px]">Mã đã gửi vào Telegram của số <b className="num whitespace-nowrap font-semibold">{formatPhone(clean!)}</b>.{at.chat && <> Mở Telegram, vào khung chat <b className="font-semibold">{at.chat}</b> để lấy mã.</>}</p>}
       <label htmlFor="tg-code" className="mb-1.5 mt-5 block text-[15px] font-medium">Mã 6 số</label>
       <CodeBoxes id="tg-code" value={code} onChange={enter} bad={!!err} locked={locked} note="tg-note" />
       <p id="tg-note" role={err ? "alert" : undefined} className={cx("mt-2 min-h-[21px] text-[14px]", err ? "text-bad-ink" : "text-muted")}>{err || (busy ? "Đang kiểm tra…" : "Mã dùng trong 5 phút.")}</p>

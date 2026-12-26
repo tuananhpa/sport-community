@@ -26,11 +26,11 @@ export async function verifyCode(phone: string, code: string, path = "/api/otp/v
 }
 
 /** Codes over Telegram. `link` opens the bot the first time; after that the code goes straight to the chat. */
-export async function startTelegram(phone: string, fresh = false): Promise<{ ok: true; link?: string } | { ok: false; message: string; retry?: number }> {
+export async function startTelegram(phone: string, fresh = false): Promise<{ ok: true; link?: string; chat?: string } | { ok: false; message: string; retry?: number }> {
   const r = await post("/api/tg/start", { phone, fresh }).catch(() => null);
   if (!r) return { ok: false, message: "Mất mạng, chưa gửi được mã. Thử lại nhé." };
-  const j = (await r.json().catch(() => ({}))) as { link?: string; error?: string; retry?: number };
-  if (r.ok) return { ok: true, link: j.link };
+  const j = (await r.json().catch(() => ({}))) as { link?: string; chat?: string; error?: string; retry?: number };
+  if (r.ok) return { ok: true, link: j.link, chat: j.chat };
   if (j.error === "too_many") return { ok: false, retry: j.retry ?? 60, message: "Bạn vừa xin mã rồi. Chờ một chút rồi thử lại nhé." };
   if (j.error === "phone") return { ok: false, message: "Số di động chưa đúng, ví dụ 0901 234 567." };
   return { ok: false, message: "Chưa kết nối được Telegram. Bạn dùng mật khẩu, hoặc thử lại sau ít phút." };
