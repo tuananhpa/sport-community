@@ -341,13 +341,19 @@ describe("the owner's own prices", () => {
     await o.set();
     for (const [body, why] of [
       [{ rules: [day(), day({ from: 600, to: 720 })] }, /trùng/], [{ rules: [day({ to: 1380 })] }, /ngoài giờ/], [{ rules: [day({ price: 500 })] }, /10.000đ/],
-      [{ rules: [day({ from: 720, to: 600 })] }, /trước giờ kết thúc/], [{ rules: [day({ from: 375 })] }, /30 phút/], [{ priceBoards: ["https://evil.test/a.jpg"] }, /ảnh bảng giá/], [{ open: 1320, close: 360 }, /trước giờ đóng/],
+      [{ rules: [day({ from: 720, to: 600 })] }, /trước giờ kết thúc/], [{ rules: [day({ from: 375 })] }, /30 phút/], [{ open: 1320, close: 360 }, /trước giờ đóng/],
     ] as const) await expect(o.set(body)).rejects.toThrow(why);
     expect((await o.mine()).rules).toEqual([day()]);
   });
   it("can go back to having no price", async () => {
     const o = await open();
     await o.set();
+    // A price needs no photo, and an address from elsewhere is never kept.
+    for (const priceBoards of [[], ["https://evil.test/a.jpg"]]) {
+      await o.set({ priceBoards });
+      expect((await o.mine()).rules).toHaveLength(1);
+      expect((await o.mine()).priceBoards).toBeUndefined();
+    }
     await o.set({ rules: [], priceBoards: [] });
     expect((await o.mine()).rules).toEqual([]);
     expect((await o.mine()).priceBoards).toBeUndefined();

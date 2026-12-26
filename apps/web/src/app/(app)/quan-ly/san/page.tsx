@@ -16,7 +16,7 @@ function MyVenues() {
   return (
     <div className="max-w-[1000px]">
       <Title sub={<>Muốn đổi tên, địa chỉ hoặc ảnh sân thì <Link href="/lien-he/" className="font-medium text-accent underline underline-offset-4">nhắn admin</Link>.</>} action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>}>Sân của tôi</Title>
-      {!venues.length && <Empty title="Bạn chưa đăng sân nào" text="Điền thông tin, tải ảnh sân và bảng giá. Admin duyệt xong là người chơi tìm thấy." />}
+      {!venues.length && <Empty title="Bạn chưa đăng sân nào" text="Điền thông tin, tải ảnh sân và nhập giá nếu có. Admin duyệt xong là người chơi tìm thấy." />}
       <ul className="grid gap-4 sm:grid-cols-2">
         {venues.map((v) => (
           <li key={v.slug} className={cx(card, "overflow-hidden flex")}>

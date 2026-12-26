@@ -101,7 +101,7 @@ try {
   const nv = await owner.op("add-venue", { venue: { ...venue, name: "Sân Thử Nghiệm", photos: [photo, venue.photos[1] ?? photo, venue.photos[2] ?? photo], phone: owner.phone, priceBoards: [photo], rules: ["weekday", "weekend"].map((dayType) => ({ dayType, from: venue.open, to: venue.close, price: 100000 })) } });
   const setPrices = (who, price, extra = {}) => who.op("set-prices", { venueSlug: nv.slug, open: venue.open, close: venue.close, rules: ["weekday", "weekend"].map((dayType) => ({ dayType, from: venue.open, to: venue.close, price })), priceBoards: [photo], ...extra });
   ok("người lạ không sửa được giá", (await setPrices(new User(), 90000)).status === 401);
-  ok("giá thiếu ảnh bảng giá bị từ chối", (await setPrices(owner, 90000, { priceBoards: [] })).status === 400);
+  ok("nhập giá không cần ảnh bảng giá", (await setPrices(owner, 90000, { priceBoards: [] })).status === 200);
   ok("chủ sân tự sửa giá", (await setPrices(owner, 100000)).status === 200);
   ok("tải ảnh khi chưa đăng nhập bị chặn", (await fetch(`${BASE}/api/img`, { method: "POST", body: new Uint8Array([255, 216, 255, 224]) })).status === 401);
   ok("chủ sân đăng sân", !!nv.slug, nv.error);

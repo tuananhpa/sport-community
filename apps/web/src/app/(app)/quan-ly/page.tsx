@@ -46,7 +46,7 @@ function Overview() {
   const max = Math.max(...series.map((x) => x.sum), 1);
   const nameOf = (slug: string) => venues.find((v) => v.slug === slug)?.name ?? "";
 
-  if (!all.length) return <Empty title="Đăng sân đầu tiên của bạn" text="Điền thông tin, tải ảnh sân và bảng giá. Admin duyệt xong là người chơi tìm thấy." action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>} />;
+  if (!all.length) return <Empty title="Đăng sân đầu tiên của bạn" text="Điền thông tin, tải ảnh sân và nhập giá nếu có. Admin duyệt xong là người chơi tìm thấy." action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>} />;
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">

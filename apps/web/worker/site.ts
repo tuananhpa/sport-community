@@ -760,7 +760,7 @@ export class SiteDb {
         const open = int(c.open, 0, 1410, v.open), close = int(c.close, 0, 1440, v.close);
         const rules = (Array.isArray(c.rules) ? (c.rules as PriceRule[]) : []).slice(0, 12).map((r): PriceRule => ({ dayType: r?.dayType === "weekend" ? "weekend" : "weekday", from: int(r?.from, 0, 1440), to: int(r?.to, 0, 1440), price: int(r?.price, 0, 50_000_000) })).sort((a, b) => a.dayType.localeCompare(b.dayType) || a.from - b.from);
         const boards = photos(c.priceBoards, 6);
-        const wrong = [open, close, ...rules.flatMap((r) => [r.from, r.to])].some((m) => m % 30) ? "Giờ phải tròn 30 phút." : priceListError(rules, open, close, boards.length);
+        const wrong = [open, close, ...rules.flatMap((r) => [r.from, r.to])].some((m) => m % 30) ? "Giờ phải tròn 30 phút." : priceListError(rules, open, close);
         if (wrong) throw new Fail(wrong);
         const { noHours: _, sessions, priceBoards: __, ...rest } = v;
         const same = open === v.open && close === v.close;

@@ -82,7 +82,6 @@ function Wizard() {
     if (step === 4 && d.open >= d.close) return "Giờ mở cửa phải trước giờ đóng cửa.";
     if (step === 4 && d.priced && (d.peakFrom <= d.open || d.peakFrom >= d.close)) return "Giờ cao điểm phải nằm giữa giờ mở và giờ đóng cửa.";
     if (step === 4 && d.priced && [d.wdDay, d.wdPeak, d.we].some((p) => p < 10000)) return "Giá mỗi giờ tối thiểu 10.000đ.";
-    if (step === 4 && d.priced && !d.boards.length) return "Thêm ít nhất một ảnh bảng giá để khách đối chiếu.";
     return "";
   };
   const place = () => {
@@ -113,7 +112,7 @@ function Wizard() {
       depositPercent: d.depositPercent,
       cancelPolicy: d.cancelPolicy,
       courts: Array.from({ length: d.courts }, (_, i) => ({ id: `${slug}-${i + 1}`, name: `Sân ${i + 1}` })),
-      priceBoards: d.priced ? d.boards : undefined,
+      priceBoards: d.priced && d.boards.length ? d.boards : undefined,
       rules: !d.priced ? [] : [
         { dayType: "weekday", from: d.open, to: d.peakFrom, price: d.wdDay },
         { dayType: "weekday", from: d.peakFrom, to: d.close, price: d.wdPeak },
@@ -219,7 +218,7 @@ function Wizard() {
             </div>
             <p className="text-[14px] text-muted num">Giá mỗi giờ, áp dụng cho mọi sân con: {minToHHMM(d.open)}–{minToHHMM(d.peakFrom)} {formatVND(d.wdDay)}, {minToHHMM(d.peakFrom)}–{minToHHMM(d.close)} {formatVND(d.wdPeak)}, cuối tuần {formatVND(d.we)}.</p>
             <div>
-              <p className="mb-1.5 text-[15px] font-medium">Ảnh bảng giá</p>
+              <p className="mb-1.5 text-[15px] font-medium">Ảnh bảng giá (nếu có)</p>
               <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {d.boards.map((p, i) => (
                   <li key={i} className="relative aspect-square overflow-hidden rounded-inner bg-line">

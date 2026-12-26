@@ -11,12 +11,12 @@ const GAINS = [
   { t: "Khách tìm thấy sân", d: "Sân hiện trên bản đồ và danh sách cho người chơi quanh khu vực, kèm ảnh, giờ mở cửa và số Zalo." },
   { t: "Một lịch cho mọi kênh", d: "Khách đặt trên trang, khách gọi điện, giờ bạn chặn để bảo trì: tất cả nằm trên một lưới theo sân con." },
   { t: "Có kèo ngay tại sân", d: "Người chơi mở kèo ở sân của bạn rồi rủ thêm người. Trang sân hiện sẵn các kèo sắp tới." },
-  { t: "Đỡ trả lời lặp lại", d: "Ảnh bảng giá, địa chỉ và chính sách hủy hiện sẵn trên trang sân. Khách xem trước rồi mới nhắn." },
+  { t: "Đỡ trả lời lặp lại", d: "Giá, địa chỉ và chính sách hủy hiện sẵn trên trang sân. Khách xem trước rồi mới nhắn." },
 ];
 
 const STEPS = [
   { n: "1", t: "Gửi thông tin", d: "Tên sân, khu vực, số điện thoại. Mất một phút." },
-  { n: "2", t: "Đăng ảnh và giờ mở cửa", d: "Ảnh thật của sân và ảnh bảng giá. Chưa có giá thì để số Zalo cho khách hỏi." },
+  { n: "2", t: "Đăng ảnh và giờ mở cửa", d: "Ảnh thật của sân và giá theo khung giờ. Chưa có giá thì để số Zalo cho khách hỏi." },
   { n: "3", t: "Nhận khách", d: "Admin duyệt xong thì sân hiện cho người chơi. Bạn xem lịch và trả lời yêu cầu ở trang Quản lý." },
 ];
 

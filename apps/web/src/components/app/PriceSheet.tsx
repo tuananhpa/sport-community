@@ -24,7 +24,7 @@ export function PriceSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
     setClose(c);
   };
   const save = async () => {
-    const wrong = priceListError(rules, open, close, boards.length);
+    const wrong = priceListError(rules, open, close);
     setErr(wrong);
     if (wrong) return;
     setBusy(true);
@@ -46,7 +46,7 @@ export function PriceSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
           {!rules.length && <p className="text-[15px] text-muted">Trang sân sẽ ghi chưa có giá, khách gọi hoặc nhắn Zalo để hỏi.</p>}
           <PriceRows rules={rules} open={open} close={close} onChange={(r) => { setErr(""); setRules(r); }} />
         </div>
-        <Photos label="Ảnh bảng giá" value={boards} onChange={(f) => { setErr(""); setBoards(f); }} max={6} />
+        <Photos label="Ảnh bảng giá (nếu có)" value={boards} onChange={(f) => { setErr(""); setBoards(f); }} max={6} />
         {err && <p role="alert" className="text-bad-ink sm:col-span-2">{err}</p>}
         <button type="button" disabled={busy} onClick={save} className={cx(btn.primary, "sm:col-span-2")}>{busy ? "Đang lưu…" : "Lưu giá"}</button>
       </div>
