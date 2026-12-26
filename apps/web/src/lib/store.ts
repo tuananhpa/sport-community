@@ -51,7 +51,7 @@ type Actions = {
   remind: (expenseId: string) => boolean;
 };
 
-const EMPTY: Snapshot = { me: null, sms: false, tg: false, venues: VENUES, people: [], matches: [], invites: [], chats: [], messages: [], polls: [], bookings: [], notices: [], support: [], contact: {} };
+const EMPTY: Snapshot = { me: null, sms: false, tg: false, mail: false, venues: VENUES, people: [], matches: [], invites: [], chats: [], messages: [], polls: [], bookings: [], notices: [], support: [], contact: {} };
 const OFFLINE = "Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.";
 
 type Answer = Extra & { snap?: Omit<Snapshot, "venues"> & { venues?: Venue[] }; venueTag?: string; rev?: number; same?: boolean; error?: string; code?: string };

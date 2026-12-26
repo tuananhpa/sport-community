@@ -10,6 +10,7 @@ import { FEATURES } from "@/lib/features";
 import { formatVND } from "@/lib/money";
 import { dayTypeOf, minToHHMM, rangePrice, slotPrice } from "@/lib/pricing";
 import { slotTaken, useStore } from "@/lib/store";
+import { phoneFirst } from "@/components/app/Flow";
 import { GoogleMap, directionsHref } from "./GoogleMap";
 import { formatPhone } from "@/lib/phone";
 import { courtsLabel, hasContact, hasPrice, hasZalo, hoursLabel, ownWords, telHref, thumb, zaloHref } from "@/lib/venue";
@@ -81,6 +82,7 @@ export function VenueDetail({ slug }: { slug: string }) {
   const submit = async () => {
     if (!sel || busy) return;
     if (!me) return router.push(`/dang-nhap/?next=${encodeURIComponent(location.pathname + location.search)}`);
+    if (!(await phoneFirst())) return;
     setBusy(true);
     const r = await act("book", { venueSlug: v.slug, courtId: sel.courtId, date, start: sel.start, slots: sel.slots }, true);
     setBusy(false);

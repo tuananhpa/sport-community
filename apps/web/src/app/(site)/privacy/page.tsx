@@ -21,6 +21,8 @@ export default function Privacy() {
           p: [
             "Thông tin tài khoản: tên hiển thị, số điện thoại và mật khẩu (mật khẩu luôn được mã hóa an toàn, không ai có thể đọc lại).",
             "Hồ sơ thể thao: môn chơi, trình độ, vị trí, điểm mạnh, tối đa 3 khu vực bạn ưu tiên, ảnh đại diện và lời giới thiệu nếu bạn thêm vào.",
+            "Email (khi bạn đăng nhập hoặc nhận mã bằng email): địa chỉ email, dùng để gửi mã đăng nhập và trả lời khi bạn cần hỗ trợ. Người chơi khác và chủ sân không thấy email này.",
+            "Google (khi bạn đăng nhập bằng Google): tên, email và mã tài khoản Google. Chúng tôi không đọc được mật khẩu, thư hay danh bạ của bạn.",
             "Telegram (chỉ khi bạn chọn nhận mã qua Telegram): số điện thoại bạn bấm chia sẻ và mã cuộc trò chuyện với bot, dùng để gửi mã đăng nhập cho bạn.",
             "Hoạt động trên trang: các kèo bạn mở hoặc tham gia, lịch đặt sân, tin nhắn trong nhóm chat, bình chọn và tin nhắn hỗ trợ gửi admin.",
             "Câu hỏi trong mục Hỏi đáp: được gửi tới một dịch vụ trả lời tự động bằng AI và người phụ trách để trả lời bạn. Đừng gửi mật khẩu hay số thẻ ở đó.",

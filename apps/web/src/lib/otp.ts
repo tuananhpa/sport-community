@@ -15,8 +15,8 @@ export async function sendCode(phone: string, turnstile?: string): Promise<SendR
   return { ok: false, message: "Nhà mạng chưa nhận tin. Thử lại sau ít phút." };
 }
 
-export async function verifyCode(phone: string, code: string, path = "/api/otp/verify"): Promise<VerifyResult> {
-  const r = await post(path, { phone, code }).catch(() => null);
+export async function verifyCode(to: string | { email: string }, code: string, path = "/api/otp/verify"): Promise<VerifyResult> {
+  const r = await post(path, { ...(typeof to === "string" ? { phone: to } : to), code }).catch(() => null);
   if (!r) return { ok: false, message: "Mất mạng, chưa kiểm tra được mã." };
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string; left?: number };
   if (r.ok && j.token) return { ok: true, token: j.token };

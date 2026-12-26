@@ -19,7 +19,7 @@ function SupportChat() {
   const { act, setGuestThread } = useStore.getState();
 
   const [name, setName] = useState(me?.name ?? "");
-  const [reach, setReach] = useState(me ? formatPhone(me.phone) : "");
+  const [reach, setReach] = useState(me ? formatPhone(me.phone) || me.mail || "" : "");
   const [text, setText] = useState(venue ? `Cho mình hỏi giá và giờ trống của ${venue.name}.` : "");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ function SupportChat() {
     const body = (overrideText ?? text).trim();
     if (!body || busy) return;
     const senderName = me ? me.name : name.trim();
-    const senderReach = me ? me.phone : reach.trim();
+    const senderReach = me ? me.phone || me.mail || "" : reach.trim();
     if (senderName.length < 2 || senderReach.length < 6) {
       setErr("Nhập tên và số điện thoại, Zalo hoặc email để admin liên hệ lại.");
       return;

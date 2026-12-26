@@ -3,12 +3,14 @@ import Script from "next/script";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Check, Copy, KeyRound, Send } from "lucide-react";
+import { Check, Copy, KeyRound, Mail, Send } from "lucide-react";
 import { profileHref } from "@/lib/flow";
 import { sendCode, verifyCode } from "@/lib/otp";
 import { carrierOf, formatPhone, looksFake, maskPhone, normalizePhone } from "@/lib/phone";
 import { useStore } from "@/lib/store";
-import { CodeBoxes, TelegramCode } from "@/components/app/TelegramCode";
+import { CodeBoxes } from "@/components/app/CodeBoxes";
+import { GoogleButton, MailCode, PhoneForm } from "@/components/app/SignIn";
+import { TelegramCode } from "@/components/app/TelegramCode";
 import { ScreenSkeleton, Segmented, btn, card, cx, field, useHydrated } from "@/components/ui";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -21,7 +23,7 @@ function useNext() {
   return /^\/(?![/\\])/.test(raw) ? raw : "";
 }
 /** Where the form is. Signing in fills `me` at once, so the page must hold the form until the code has been read. */
-type Stage = "form" | "sending" | "phone" | "code";
+type Stage = "form" | "sending" | "phone" | "mail" | "number" | "code";
 
 /** Phone and password: sign in, register, or self-service password reset with recovery code. */
 function Password({ onStage }: { onStage: (s: Stage) => void }) {
@@ -38,17 +40,23 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const tg = useStore((s) => s.tg);
-  /** Signing in, or setting a new password, with a code from Telegram instead of what is on this form. */
+  const mail = useStore((s) => s.mail);
+  const google = useStore((s) => s.google);
+  const by = mail ? "email" : "Telegram";
+  /** Signing in, or setting a new password, with a code by email or Telegram instead of what is on this form. */
   const [byTg, setByTg] = useState<"in" | "reset" | null>(null);
   const [proof, setProof] = useState("");
   const [issued, setIssued] = useState<string | null>(null);
-  /** Just registered: the number still has to be proved. */
+  /** Just registered: a number or an email address still has to be proved. */
   const [prove, setProve] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** Came in by email or Google: the number is still missing. */
+  const [asking, setAsking] = useState(false);
   const clean = normalizePhone(phone);
 
-  const finishRoute = () => {
+  const finishRoute = (skip = false) => {
     const me = useStore.getState().me;
+    if (me && !me.phone && !skip) { setAsking(true); return onStage("number"); }
     if (me && !Object.keys(me.skills).length && !next.startsWith("/quan-ly")) router.push(profileHref(next));
     else router.push(next || "/keo/");
   };
@@ -70,8 +78,8 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
     if (r.recoveryCode) {
       setBusy(false);
       setIssued(r.recoveryCode);
-      setProve(mode === "up" && tg);
-      onStage(mode === "up" && tg ? "phone" : "code");
+      setProve(mode === "up" && (tg || mail));
+      onStage(mode !== "up" ? "code" : mail ? "mail" : tg ? "phone" : "code");
       return;
     }
     finishRoute();
@@ -79,21 +87,38 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
 
   const enter = async (p: string, more: { name?: string; pass?: string } = {}): Promise<string | void> => {
     onStage("sending");
-    const r = await act("login-sms", { proof: p, ...more }, true);
+    const r = await act(mail ? "login-mail" : "login-sms", { proof: p, ...more }, true);
     if (!r.ok) { onStage("form"); return r.error; }
     if (r.needName) { onStage("form"); setByTg("in"); return void setProof(p); }
     if (r.recoveryCode) { setIssued(r.recoveryCode); return onStage("code"); }
     finishRoute();
   };
+  const withGoogle = async (credential: string) => {
+    setErr("");
+    setBusy(true);
+    onStage("sending");
+    const r = await act("login-google", { credential }, true);
+    setBusy(false);
+    if (!r.ok) { onStage("form"); return setErr(r.error); }
+    finishRoute();
+  };
+  if (asking) {
+    return (
+      <div className="space-y-3">
+        <PhoneForm onDone={() => { setAsking(false); finishRoute(); }} />
+        <button type="button" onClick={() => finishRoute(true)} className={cx(btn.ghost, "h-12 w-full")}>Để sau</button>
+      </div>
+    );
+  }
   if (byTg && !issued) {
     const asks = proof ? (byTg === "reset" ? "pass" : "name") : null;
     return (
       <div className="space-y-5">
         <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
-          <p className="text-[16px] font-semibold">{byTg === "reset" ? "Đặt lại mật khẩu bằng Telegram" : "Đăng nhập bằng Telegram"}</p>
+          <p className="text-[16px] font-semibold">{byTg === "reset" ? `Đặt lại mật khẩu bằng ${by}` : `Đăng nhập bằng ${by}`}</p>
           <button type="button" onClick={() => { setByTg(null); setProof(""); setErr(""); }} className="shrink-0 text-[14px] font-medium text-accent hover:underline">Dùng mật khẩu</button>
         </div>
-        {!asks ? <TelegramCode phone={phone} onProof={async (p) => { if (byTg === "reset") return setProof(p); return enter(p); }} /> : (
+        {!asks && mail ? <MailCode onProof={async (p) => { if (byTg === "reset") return setProof(p); return enter(p); }} /> : !asks ? <TelegramCode phone={phone} onProof={async (p) => { if (byTg === "reset") return setProof(p); return enter(p); }} /> : (
           <form onSubmit={async (e) => {
             e.preventDefault();
             if (asks === "name" && name.trim().length < 2) return setErr("Nhập tên mọi người gọi bạn.");
@@ -120,7 +145,7 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
     const done = () => { setProve(false); onStage("code"); };
     return (
       <div className="space-y-4">
-        <TelegramCode auto phone={phone} onProof={async (p) => { const r = await act("verify-phone", { proof: p }, true); if (!r.ok) return r.error; done(); }} />
+        {mail ? <MailCode onProof={async (p) => { const r = await act("link-mail", { proof: p }, true); if (!r.ok) return r.error; done(); }} /> : <TelegramCode auto phone={phone} onProof={async (p) => { const r = await act("verify-phone", { proof: p }, true); if (!r.ok) return r.error; done(); }} />}
         <button type="button" onClick={done} className={cx(btn.ghost, "h-12 w-full")}>Để sau</button>
       </div>
     );
@@ -144,7 +169,7 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
             </button>
           </div>
         </div>
-        <button type="button" onClick={finishRoute} className={cx(btn.primary, "h-12 w-full")}>Tôi đã lưu mã, tiếp tục</button>
+        <button type="button" onClick={() => finishRoute()} className={cx(btn.primary, "h-12 w-full")}>Tôi đã lưu mã, tiếp tục</button>
       </div>
     );
   }
@@ -188,9 +213,11 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
       <button className={cx(btn.primary, "h-12 w-full")} disabled={busy}>
         {busy ? "Đang xử lý…" : mode === "up" ? "Tạo tài khoản" : mode === "reset" ? "Đặt lại mật khẩu" : "Đăng nhập"}
       </button>
-      {tg && (
+      {(tg || mail || google) && <p className="flex items-center gap-3 text-[14px] text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">hoặc</p>}
+      {mode !== "reset" && <GoogleButton onCredential={withGoogle} />}
+      {(tg || mail) && (
         <button type="button" className={cx(btn.ghost, "h-12 w-full")} disabled={busy} onClick={() => { setErr(""); setPass(""); setByTg(mode === "reset" ? "reset" : "in"); }}>
-          <Send size={17} />{mode === "reset" ? "Đặt lại bằng Telegram" : mode === "up" ? "Tạo tài khoản bằng Telegram" : "Đăng nhập bằng Telegram"}
+          {mail ? <Mail size={17} /> : <Send size={17} />}{mode === "reset" ? `Đặt lại bằng ${by}` : mode === "up" ? `Tạo tài khoản bằng ${by}` : `Đăng nhập bằng ${by}`}
         </button>
       )}
       <p className="text-center text-[14px] text-muted">
@@ -326,7 +353,7 @@ function Login() {
     return (
       <div className={cx(card, "max-w-[480px] p-6")}>
         <h1 className="font-display text-[26px] font-extrabold leading-tight">Bạn đang đăng nhập</h1>
-        <p className="mt-1 text-muted">{me.name} · {formatPhone(me.phone)}</p>
+        <p className="mt-1 text-muted">{[me.name, formatPhone(me.phone) || me.mail].filter(Boolean).join(" · ")}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {!hasProfile ? (
             <Link href={profileHref(next)} className={btn.primary}>Tạo hồ sơ của tôi</Link>
@@ -341,7 +368,7 @@ function Login() {
       </div>
     );
   }
-  const heading = stage === "phone" ? "Xác thực số điện thoại" : stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : owner ? "Đăng nhập để quản lý sân" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
+  const heading = stage === "phone" ? "Xác thực số điện thoại" : stage === "mail" ? "Thêm email" : stage === "number" ? "Số điện thoại của bạn" : stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : owner ? "Đăng nhập để quản lý sân" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
   return (
     <div className="mx-auto grid max-w-[940px] gap-6 pt-2 lg:grid-cols-[440px_1fr] lg:gap-14">
       <div>

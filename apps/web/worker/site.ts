@@ -58,12 +58,12 @@ const photo = (x: unknown) => {
 const photos = (x: unknown, max: number) => (Array.isArray(x) ? x.map(photo).filter((p): p is string => !!p).slice(0, max) : []);
 
 /** `tg`: the Telegram chat that proved this number and gets its codes. */
-type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string; avatar?: string; bio?: string; tg?: string };
+type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string; avatar?: string; bio?: string; tg?: string; mail?: string; google?: string };
 /** Profile photos carry a mark of their owner, so nobody can use, or have deleted, a photo that is not theirs. */
 export const avatarMark = async (user: string) => (await sha(`avatar:${user}`)).slice(0, 16);
-type User = { id: string; phone: string; salt: string; hash: string; name: string; area: string; role: Role; verified: "sms" | "admin" | null; banned: number; open: number; data: string; created: number; seen: number };
+type User = { id: string; phone: string | null; salt: string; hash: string; name: string; area: string; role: Role; verified: "sms" | "admin" | null; banned: number; open: number; data: string; created: number; seen: number };
 type Op = Record<string, unknown> & { op: string };
-export type Call = Op & { token?: string; sms?: boolean; tg?: boolean; look?: string; thread?: string; rev?: number; as?: string; venueTag?: string };
+export type Call = Op & { token?: string; sms?: boolean; tg?: boolean; mail?: boolean; googleId?: string; look?: string; thread?: string; rev?: number; as?: string; venueTag?: string };
 
 /** Shops that sell gear and have no court: their own photos show shelves and rackets. */
 const NOT_VENUES = ["smithson-pickleball-ha-noi-8515", "bissport-phu-nhuan-pickleball-cau-long-bong-ban-hcm-7436", "hung-anh-bong-ban-ha-noi-1998", "bong-ban-duy-hung-ha-noi-2852"];
@@ -97,6 +97,8 @@ export class SiteDb {
       "images(id TEXT PRIMARY KEY, mime TEXT, bytes BLOB, size INT, uploader TEXT, at INT)",
       "settings(k TEXT PRIMARY KEY, v TEXT)",
     ]) this.sql.exec(`CREATE TABLE IF NOT EXISTS ${t}`);
+    // One mailbox, or one Google account, opens one account here.
+    for (const k of ["mail", "google"]) this.sql.exec(`CREATE UNIQUE INDEX IF NOT EXISTS user_${k} ON users(CASE WHEN json_valid(data) THEN json_extract(data, '$.${k}') END)`);
     this.sql.exec("CREATE INDEX IF NOT EXISTS msg_chat ON messages(chat, at)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS note_user ON notices(user, at)");
     this.sql.exec("CREATE INDEX IF NOT EXISTS book_venue ON bookings(venue, date)");
@@ -333,14 +335,17 @@ export class SiteDb {
     return url;
   }
 
-  private async addUser(o: { phone: string; name: string; pass?: string; verified?: "sms" | "admin"; role?: Role; area?: string; recoveryCode?: string }) {
+  private by(k: "mail" | "google", v: string) { return this.one<User>(`SELECT * FROM users WHERE CASE WHEN json_valid(data) THEN json_extract(data, '$.${k}') END=?`, v); }
+  /** How the admin can reach someone: their number, or the address they sign in with. */
+  private reach(u: User) { return u.phone ?? this.userData(u).mail ?? ""; }
+  private async addUser(o: { phone: string | null; mail?: string; google?: string; name: string; pass?: string; verified?: "sms" | "admin"; role?: Role; area?: string; recoveryCode?: string }) {
     const id = uid("u");
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const hash = o.pass ? await hashPass(o.pass, salt) : "";
-    const dataObj: UserData = {};
+    const dataObj: UserData = { ...(o.mail ? { mail: o.mail } : {}), ...(o.google ? { google: o.google } : {}) };
     if (o.recoveryCode) dataObj.recoveryHash = await sha(`${salt}:${this.cleanRecovery(o.recoveryCode)}`);
     // Checked again after the wait above: two sign-ups with one number must not both pass.
-    if (this.one("SELECT 1 x FROM users WHERE phone=?", o.phone)) throw new Fail("Số này đã có tài khoản. Bạn đăng nhập nhé.", "taken", 409);
+    if (o.phone && this.one("SELECT 1 x FROM users WHERE phone=?", o.phone)) throw new Fail("Số này đã có tài khoản. Bạn đăng nhập nhé.", "taken", 409);
     this.sql.exec("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,0,1,?,?,?)", id, o.phone, salt, hash, o.name, o.area ?? "", o.role ?? "player", o.verified ?? null, JSON.stringify(dataObj), this.now(), this.now());
     return id;
   }
@@ -364,7 +369,7 @@ export class SiteDb {
       verified: !!u.verified,
       ...(avatar ? { avatar } : {}),
       ...(bio ? { bio } : {}),
-      ...(full ? { area: areas[0] ?? u.area, areas, ...(this.showPhoneOf(u) ? { phone: u.phone } : {}), skills: this.skillsOf(u) } : { skills: {} }),
+      ...(full ? { area: areas[0] ?? u.area, areas, ...(this.showPhoneOf(u) && u.phone ? { phone: u.phone } : {}), skills: this.skillsOf(u) } : { skills: {} }),
     };
   }
   private kickoffMs(m: Pick<Match, "date" | "start">) {
@@ -372,7 +377,7 @@ export class SiteDb {
     return Date.UTC(y, mo - 1, d, 0, m.start) - 7 * 3_600_000;
   }
 
-  snapshot(u: User | null, sms: boolean, look?: string, thread?: string, tg = false): Snapshot {
+  snapshot(u: User | null, sms: boolean, look?: string, thread?: string, tg = false, mail = false, google?: string): Snapshot {
     const me = u?.id ?? "";
     const has = `%"${me || "-"}"%`;
     const matches = this.all("SELECT data FROM matches WHERE id=? OR (date>=? AND vis='public') OR (date>=? AND (host=? OR data LIKE ?)) OR (date>=? AND id IN (SELECT match_id FROM invites WHERE to_id=?)) ORDER BY date LIMIT 400", look ?? "", this.today(), this.today(-60), me || "-", has, this.today(), me)
@@ -405,8 +410,8 @@ export class SiteDb {
       ? this.all("SELECT id, sender, text, at FROM support_msgs WHERE thread=? ORDER BY at ASC LIMIT 100", supThread).map((r) => ({ id: r.id as string, sender: r.sender === "admin" ? "admin" : "user", text: r.text as string, at: r.at as number }))
       : [];
     return {
-      me: u && { id: u.id, name: u.name, phone: u.phone, role: u.role, area: this.areasOf(u)[0] ?? u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), verified: u.verified ?? undefined, mustVerify: sms && !u.verified, skills: this.skillsOf(u), open: !!u.open, avatar: this.userData(u).avatar, bio: this.userData(u).bio, telegram: !!this.userData(u).tg, hasPass: !!u.hash },
-      sms, tg, venues, people: [...people.values()], matches, invites, chats, messages, polls, bookings,
+      me: u && { id: u.id, name: u.name, phone: u.phone ?? "", mail: this.userData(u).mail, google: !!this.userData(u).google, role: u.role, area: this.areasOf(u)[0] ?? u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), verified: u.verified ?? undefined, mustVerify: sms && !u.verified, skills: this.skillsOf(u), open: !!u.open, avatar: this.userData(u).avatar, bio: this.userData(u).bio, telegram: !!this.userData(u).tg, hasPass: !!u.hash },
+      sms, tg, mail, google, venues, people: [...people.values()], matches, invites, chats, messages, polls, bookings,
       notices: u ? this.all("SELECT * FROM notices WHERE user=? ORDER BY at DESC", me).map((r): Notice => ({ id: r.id as string, userId: me, text: r.text as string, href: r.href as string, at: r.at as number, read: !!r.read })) : [],
       support,
       contact: this.contact(),
@@ -454,7 +459,12 @@ export class SiteDb {
     // Only worker/index.ts sends this, after it has checked the signed proof itself.
     if (c.op === "phone-proved") {
       const phone = String(c.phone);
-      const old = this.one<User>("SELECT * FROM users WHERE phone=?", phone);
+      let old = this.one<User>("SELECT * FROM users WHERE phone=?", phone);
+      if (old && old.verified !== "sms" && !old.banned && (this.userData(old).mail || this.userData(old).google)) {
+        // Someone who signs in by email typed this number without proving it. They keep their account, the number goes to whoever holds the phone.
+        if (c.name) this.sql.exec("UPDATE users SET phone=NULL, verified=NULL WHERE id=?", old.id);
+        old = undefined;
+      }
       if (old?.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
       if (!old && !c.name) return { needName: true };
       const pass = c.pass === undefined ? null : this.pass(c.pass);
@@ -472,6 +482,27 @@ export class SiteDb {
       this.sql.exec("DELETE FROM sessions WHERE user=?", id);
       return { token: await this.open(id), recoveryCode };
     }
+    // The same, for an email address or a Google account. `sure`: whoever sent this can read that mailbox.
+    if (c.op === "mail-proved") {
+      const email = String(c.email), google = c.google ? String(c.google) : undefined;
+      let old = google ? this.by("google", google) : undefined;
+      if (!old) {
+        old = this.by("mail", email);
+        if (old && google && (!c.sure || this.userData(old).google)) throw new Fail("Email này đã có tài khoản. Bạn vào bằng mã gửi qua email hoặc mật khẩu nhé.", "mail", 409);
+      }
+      if (old?.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
+      if (!old && !google && !c.name) return { needName: true };
+      const pass = c.pass === undefined || !old ? null : this.pass(c.pass);
+      const given = str(c.name, 40).replace(/[<>\n]/g, "");
+      const name = old ? old.name : google && given.length < 2 ? "Người chơi mới" : this.name(c.name);
+      this.useProof(c.proofId);
+      const id = old?.id ?? (await this.addUser({ phone: null, mail: c.sure ? email : undefined, google, name }));
+      if (old && google && !this.userData(old).google) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(old), google }), old.id);
+      if (!pass) return { token: await this.open(id) };
+      const recoveryCode = await this.setPass(id, pass);
+      this.sql.exec("DELETE FROM sessions WHERE user=?", id);
+      return { token: await this.open(id), recoveryCode };
+    }
     if (c.op === "logout") {
       if (c.token) this.sql.exec("DELETE FROM sessions WHERE token=?", await sha(c.token));
       return { token: null };
@@ -479,7 +510,7 @@ export class SiteDb {
     if (c.op === "contact" || c.op === "lead") {
       const uOpt = await this.who(c.token);
       const text = str(c.text, 2000);
-      const reach = str(c.reach ?? uOpt?.phone, 120);
+      const reach = str(c.reach ?? (uOpt && this.reach(uOpt)), 120);
       const name = str(c.name ?? uOpt?.name, 80);
       if (name.length < 2 || reach.length < 6) throw new Fail("Nhập tên và số điện thoại, Zalo hoặc email để admin trả lời.");
       if (text.length < 2) throw new Fail("Nhập nội dung tin nhắn.");
@@ -496,7 +527,8 @@ export class SiteDb {
     const u = await this.who(c.token);
     if (!u) throw new Fail("Bạn cần đăng nhập trước.", "login", 401);
     this.limit(u.id, 40, MIN);
-    const play = () => { if (c.sms && !u.verified) throw new Fail("Xác thực số điện thoại trước khi vào hoặc mở kèo.", "unverified", 403); };
+    const number = () => { if (!u.phone) throw new Fail("Thêm số điện thoại trước nhé, để mọi người liên hệ được với bạn.", "phone", 403); };
+    const play = () => { number(); if (c.sms && !u.verified) throw new Fail("Xác thực số điện thoại trước khi vào hoặc mở kèo.", "unverified", 403); };
     const id = String(c.id ?? "");
 
     switch (c.op) {
@@ -536,6 +568,23 @@ export class SiteDb {
         const data = phone === u.phone ? u.data : JSON.stringify({ ...this.userData(u), tg: undefined });
         this.sql.exec("UPDATE users SET phone=?, verified='sms', data=? WHERE id=?", phone, data, u.id);
         this.linkTelegram(u.id, phone);
+        return {};
+      }
+      case "mail-linked": {
+        const email = String(c.email), google = c.google ? String(c.google) : undefined;
+        const box = this.by("mail", email), acc = google ? this.by("google", google) : undefined;
+        if ((acc && acc.id !== u.id) || (box && box.id !== u.id && !google)) throw new Fail(google ? "Tài khoản Google này đã gắn với người khác." : "Email này thuộc tài khoản khác.", "taken", 409);
+        this.useProof(c.proofId);
+        const data = this.userData(u);
+        this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify(google ? { ...data, google, mail: data.mail ?? (c.sure && !box ? email : undefined) } : { ...data, mail: email }), u.id);
+        return {};
+      }
+      // Typed, not proved, the same as when signing up with a password.
+      case "set-phone": {
+        const phone = this.phone(c.phone);
+        if (phone === u.phone) return {};
+        if (this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, u.id)) throw new Fail("Số này thuộc tài khoản khác. Đăng nhập bằng số đó, hoặc nhắn admin nếu số là của bạn.", "taken", 409);
+        this.sql.exec("UPDATE users SET phone=?, verified=NULL, data=? WHERE id=?", phone, JSON.stringify({ ...this.userData(u), tg: undefined }), u.id);
         return {};
       }
       case "save-skills": {
@@ -664,8 +713,8 @@ export class SiteDb {
         const hasCoord = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
         const mapLink = hasCoord ? ` https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}` : "";
         this.limit(`safety:${u.id}`, 3, 60 * MIN);
-        const alertText = `[CANH BAO AN TOAN] ${u.name} (${u.phone}) tai ${venueName}: ${reason}.${mapLink}`;
-        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, u.phone, `Cảnh báo GPS cho ${trustedName} (${phone}): ${alertText}`, this.now());
+        const alertText = `[CANH BAO AN TOAN] ${u.name} (${this.reach(u)}) tai ${venueName}: ${reason}.${mapLink}`;
+        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, this.reach(u), `Cảnh báo GPS cho ${trustedName} (${phone}): ${alertText}`, this.now());
         return { phone, alertText };
       }
       case "invite": {
@@ -773,6 +822,7 @@ export class SiteDb {
         const v = this.venue(String(c.venueSlug ?? ""));
         const owner = c.op === "owner-add";
         if (!v || (owner ? v.ownerId !== u.id : v.status !== "published")) throw new Fail("Không tìm thấy sân.", "gone", 404);
+        if (!owner) number();
         return { id: this.book(v, c, owner ? null : u) };
       }
       case "cancel-booking": case "confirm-booking": case "paid": {
@@ -803,7 +853,7 @@ export class SiteDb {
 
       case "report": {
         const who = this.user(String(c.userId ?? ""));
-        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, u.phone, `Báo cáo ${who?.name ?? "người chơi"} (${who?.phone ?? "?"}): ${str(c.reason, 300)}. Kèo ${str(c.matchId, 40)}`, this.now());
+        this.sql.exec("INSERT INTO inbox VALUES(?,?,?,?,?,?,0)", uid("c"), "report", u.name, this.reach(u), `Báo cáo ${who?.name ?? "người chơi"} (${(who && this.reach(who)) || "?"}): ${str(c.reason, 300)}. Kèo ${str(c.matchId, 40)}`, this.now());
         return {};
       }
       case "read":
@@ -881,7 +931,7 @@ export class SiteDb {
     const total = c.source === "block" ? 0 : price ?? 0;
     const deposit = !owner && FEATURES.deposit ? Math.round((total * v.depositPercent) / 100_000) * 1000 : 0;
     if (u && this.all("SELECT data FROM bookings WHERE user=? AND date>=? AND status IN ('held','pending')", u.id, this.today()).length >= 3) throw new Fail("Bạn đang có 3 yêu cầu chờ sân trả lời. Hủy bớt trước khi đặt thêm.");
-    const b: Booking = { id: uid("b"), venueSlug: v.slug, courtId: court.id, date, start, slots, total, deposit, status: owner ? "confirmed" : deposit ? "held" : "pending", createdAt: this.now(), expiresAt: this.now() + v.holdMinutes * MIN, userId: u?.id ?? null, guestName: owner ? (c.source === "block" ? undefined : str(c.guestName, 60)) : u!.name, guestPhone: owner ? str(c.guestPhone, 20) || undefined : u!.phone, payCode: code(), source: owner ? (c.source === "block" ? "block" : "manual") : "app" };
+    const b: Booking = { id: uid("b"), venueSlug: v.slug, courtId: court.id, date, start, slots, total, deposit, status: owner ? "confirmed" : deposit ? "held" : "pending", createdAt: this.now(), expiresAt: this.now() + v.holdMinutes * MIN, userId: u?.id ?? null, guestName: owner ? (c.source === "block" ? undefined : str(c.guestName, 60)) : u!.name, guestPhone: owner ? str(c.guestPhone, 20) || undefined : u!.phone ?? undefined, payCode: code(), source: owner ? (c.source === "block" ? "block" : "manual") : "app" };
     this.putBooking(b);
     if (u && v.ownerId) this.notify(v.ownerId, `${u.name} xin đặt ${v.name}, ${this.when(b)}`, "/quan-ly/dat-san/");
     return b.id;
@@ -945,21 +995,22 @@ export class SiteDb {
       if (r.text.startsWith(`${u.name} (`) || r.text.startsWith(`${u.name} tạo bình chọn`)) this.sql.exec("DELETE FROM notices WHERE id=?", r.id); // quotes a chat message
       else this.sql.exec("UPDATE notices SET text=? WHERE id=?", r.text.replace(wrote, who), r.id);
     }
+    const box = this.userData(u).mail ?? "-", marks = [u.phone, this.userData(u).mail].filter((x): x is string => !!x);
     for (const r of this.all<{ id: string; kind: string; reach: string; text: string }>("SELECT id, kind, reach, text FROM inbox")) {
-      const theirs = normalizePhone(r.reach) === u.phone;
+      const theirs = (!!u.phone && normalizePhone(r.reach) === u.phone) || r.reach.trim().toLowerCase() === box;
       if (theirs && r.kind !== "report") {
         this.sql.exec("DELETE FROM support_msgs WHERE thread IN (SELECT v FROM settings WHERE k=?)", `inbox_thread:${r.id}`);
         this.sql.exec("DELETE FROM settings WHERE k=?", `inbox_thread:${r.id}`);
         this.sql.exec("DELETE FROM inbox WHERE id=?", r.id);
-      } else if (theirs || r.text.includes(u.phone)) {
-        const text = r.text.replaceAll(`${u.name} (${u.phone})`, "tài khoản đã xóa").replaceAll(u.phone, "đã xóa");
+      } else if (theirs || marks.some((x) => r.text.includes(x))) {
+        const text = marks.reduce((s, x) => s.replaceAll(`${u.name} (${x})`, "tài khoản đã xóa").replaceAll(x, "đã xóa"), r.text);
         this.sql.exec("UPDATE inbox SET text=? WHERE id=?", text, r.id);
         if (theirs) this.sql.exec("UPDATE inbox SET name='Tài khoản đã xóa', reach='' WHERE id=?", r.id);
       }
     }
     // A venue nobody has approved goes with its owner. A published one stays for the players, without the personal number.
     this.sql.exec("DELETE FROM venues WHERE owner=? AND status='pending_review'", u.id);
-    for (const v of this.all("SELECT * FROM venues WHERE owner=?", u.id).map((r) => this.toVenue(r))) this.putVenue({ ...v, phone: normalizePhone(v.phone) === u.phone ? "" : v.phone, zalo: normalizePhone(v.zalo ?? "") === u.phone ? undefined : v.zalo });
+    for (const v of this.all("SELECT * FROM venues WHERE owner=?", u.id).map((r) => this.toVenue(r))) this.putVenue({ ...v, phone: u.phone && normalizePhone(v.phone) === u.phone ? "" : v.phone, zalo: u.phone && normalizePhone(v.zalo ?? "") === u.phone ? undefined : v.zalo });
   }
   private dropUser(id: string): string | undefined {
     for (const r of this.all("SELECT data FROM matches WHERE date>=? AND data LIKE ?", this.today(), `%"${id}"%`)) {
@@ -1001,7 +1052,7 @@ export class SiteDb {
   /* ── the admin ── */
   admin(): AdminData {
     return {
-      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), avatar: this.userData(u).avatar, bio: this.userData(u).bio, role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
+      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone ?? "", mail: this.userData(u).mail, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), avatar: this.userData(u).avatar, bio: this.userData(u).bio, role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
       venues: this.all("SELECT * FROM venues ORDER BY status='pending_review' DESC, at DESC").map((r) => this.toVenue(r)),
       matches: this.all("SELECT data FROM matches ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Match),
       bookings: this.all("SELECT data FROM bookings ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Booking),
@@ -1035,8 +1086,9 @@ export class SiteDb {
         if (!id) return { id: await this.addUser({ phone: this.phone(d.phone), name: this.name(d.name), pass: this.pass(d.pass), verified, role, area: str(d.area, 60) || undefined }) };
         const u = this.user(id);
         if (!u) throw new Fail("Người dùng không còn.", "gone", 404);
-        const phone = this.phone(d.phone ?? u.phone);
-        if (this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, id)) throw new Fail("Số này thuộc tài khoản khác.");
+        // Someone who signs in by email may not have given a number yet.
+        const phone = !d.phone && !u.phone ? null : this.phone(d.phone ?? u.phone);
+        if (phone && this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, id)) throw new Fail("Số này thuộc tài khoản khác.");
         const hash = d.pass ? await hashPass(this.pass(d.pass), u.salt) : u.hash;
         this.sql.exec("UPDATE users SET phone=?, name=?, area=?, role=?, verified=?, banned=?, open=?, hash=? WHERE id=?", phone, this.name(d.name ?? u.name), str(d.area ?? u.area, 60), role, verified ?? null, d.banned ? 1 : 0, d.open ? 1 : 0, hash, id);
         // The chat proved the old number, not the new one.
@@ -1189,7 +1241,7 @@ export class Site {
       const u = await this.db.who(out.token === undefined ? c.token : (out.token ?? undefined));
       if (c.op === "sync" && c.rev === this.db.rev && (c.as ?? "") === (u?.id ?? "")) return json({ same: true });
       // The venue list is most of the answer and rarely changes, so a browser that already has it does not get it again.
-      const { venues, ...rest } = this.db.snapshot(u, !!c.sms, c.look, c.thread, !!c.tg);
+      const { venues, ...rest } = this.db.snapshot(u, !!c.sms, c.look, c.thread, !!c.tg, !!c.mail, c.googleId);
       const venueTag = tagOf(JSON.stringify(venues));
       return json({ ...out, rev: this.db.rev, venueTag, snap: c.venueTag === venueTag ? rest : { ...rest, venues } });
     } catch (e) {

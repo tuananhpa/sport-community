@@ -16,7 +16,8 @@ import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site, avatarMark } from "./site";
 import { cloudinaryReady, insideUrl, photoFrom, removePhoto, uploadToCloudinary } from "./cloudinary";
 import { askNumber, botName, hookKey, otpKey, sendByNumber, sendTgCode, sharePage, tell, tgReady, type TgUpdate } from "./telegram";
-import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
+import { cleanEmail, mail, mailKey, mailReady, newsOf, sendMailCode, telegram, type NotifyEnv } from "./notify";
+import { googlePerson } from "./google";
 import type { SyncEnv } from "./sync";
 
 export { Desk, Site };
@@ -27,6 +28,7 @@ type Env = {
   OTP: { idFromName(n: string): unknown; get(id: unknown): Stub };
   OTP_SECRET?: string;
   TELEGRAM_GATEWAY?: string;
+  GOOGLE_CLIENT_ID?: string;
   ESMS_API_KEY?: string;
   ESMS_SECRET_KEY?: string;
   ESMS_BRANDNAME?: string;
@@ -255,12 +257,13 @@ async function reply(url: URL, r: Response, drop?: (photo: string) => void): Pro
   return out;
 }
 
+/** Only ever filled in below, after a proof was checked, like `ai`. Never taken from the browser. */
+const INSIDE = new Set(["phone-proved", "phone-linked", "mail-proved", "mail-linked"]);
 /** Everything people do in the app. The browser sends { op, ... } and gets the fresh state back. */
 async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response> {
   const body = await bodyOf(req);
   const op = String(body?.op ?? "");
-  // "phone-proved", "phone-linked" and `ai` are only ever filled in here, never taken from the browser.
-  if (!body || !op || op === "phone-proved" || op === "phone-linked" || "ai" in body) return json({ error: "Yêu cầu không hợp lệ." }, 400);
+  if (!body || !op || INSIDE.has(op) || "ai" in body) return json({ error: "Yêu cầu không hợp lệ." }, 400);
   const ip = ipOf(req);
   const spend = async (key: string, max: number) => (await gate(env, key, { op: "request", max, cooldown: 0 })).ok;
   if (op === "login" && !((await spend(`login:${ip}`, 40)) && (await spend(`login:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 20)))) return tooMany();
@@ -268,10 +271,29 @@ async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response
   if (op === "change-password" && !(await spend(`password:${ip}`, 20))) return tooMany();
   if (op === "register" && !(await spend(`register:${ip}`, 20))) return tooMany();
   if ((op === "contact" || op === "lead") && !(await spend(`contact:${ip}`, 8))) return tooMany();
-  const mode = { sms: ready(env), tg: tgReady(env) };
+  if (op === "set-phone" && !(await spend(`number:${ip}`, 20))) return tooMany();
+  // Email took over from Telegram. Until email can be sent, Telegram stays, so nobody is locked out.
+  const mode = { sms: ready(env), tg: tgOn(env), mail: mailReady(env), googleId: env.GOOGLE_CLIENT_ID };
   const call = { ...body, token: session(req), ...mode };
+  if (op === "login-mail" || op === "link-mail") {
+    const key = mailReady(env) ? await mailKey(env) : null;
+    const email = key ? await readToken(key, String(body.proof ?? ""), Date.now()) : null;
+    if (!email) return json({ error: "Mã xác thực đã hết hạn. Bấm gửi lại mã." }, 401);
+    const proofId = await hmac(key!, `used:${String(body.proof)}`);
+    if (op === "link-mail") return reply(url, await site(env, "run", { op: "mail-linked", email, proofId, token: session(req), ...mode }));
+    return reply(url, await site(env, "run", { op: "mail-proved", email, sure: true, proofId, name: body.name, pass: body.pass, ...mode }));
+  }
+  if (op === "login-google" || op === "link-google") {
+    if (!(await spend(`google:${ip}`, 40))) return tooMany();
+    const credential = String(body.credential ?? "");
+    const who = await googlePerson(env, credential);
+    if (!who) return json({ error: "Chưa đăng nhập được bằng Google. Bạn thử lại nhé." }, 401);
+    const proofId = await hmac("google", credential);
+    if (op === "link-google") return reply(url, await site(env, "run", { op: "mail-linked", email: who.email, google: who.sub, sure: who.sure, proofId, token: session(req), ...mode }));
+    return reply(url, await site(env, "run", { op: "mail-proved", email: who.email, google: who.sub, sure: who.sure, proofId, name: who.name, ...mode }));
+  }
   if (op === "login-sms" || op === "verify-phone") {
-    const key = await otpKey(env);
+    const key = ready(env) || tgOn(env) ? await otpKey(env) : null;
     const phone = key ? await readToken(key, String(body.proof ?? ""), Date.now()) : null;
     if (!phone) return json({ error: "Mã xác thực đã hết hạn. Bấm gửi lại mã." }, 401);
     // One proof, one use: the site keeps the mark of every proof that has done its work.
@@ -364,11 +386,43 @@ async function codeTo(env: Env, chat: string | null, phone: string, own = false)
   await gate(env, `tg:${phone}`, { op: "arm", hash: await hmac((await otpKey(env))!, `tg:${phone}:${code}`) });
   return (await (chat ? sendTgCode(env, chat, code) : sendByNumber(env, phone, code))) ? "sent" : "failed";
 }
+const tgOn = (env: Env) => tgReady(env) && !mailReady(env);
+/** Sign-in codes by email: /start sends one, /verify answers it. The answer never says whether the address has an account. */
+async function mailCodes(req: Request, env: Env, url: URL): Promise<Response> {
+  const origin = req.headers.get("origin");
+  if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
+  if (!mailReady(env)) return json({ error: "not_configured" }, 503);
+  const body = await bodyOf(req);
+  const email = cleanEmail(body?.email);
+  if (!email) return json({ error: "email" }, 400);
+  const key = await mailKey(env), box = `mail:${await hmac(key, email)}`, ip = ipOf(req);
+  if (url.pathname === "/api/mail/start") {
+    const byIp = await gate(env, `mailip:${ip}`, { op: "request", max: 15, cooldown: 0 });
+    if (!byIp.ok) return json({ error: "too_many", ...((await byIp.json()) as object) }, 429);
+    const byBox = await gate(env, box, { op: "request" });
+    if (!byBox.ok) return json({ error: "too_many", ...((await byBox.json()) as object) }, 429);
+    // Resend counts every email, so an hour has a ceiling for the whole site.
+    if (!(await gate(env, "mail:all", { op: "request", max: 80, cooldown: 0 })).ok) return json({ error: "busy" }, 503);
+    const code = newCode();
+    await gate(env, box, { op: "arm", hash: await hmac(key, `${email}:${code}`) });
+    return (await sendMailCode(env, email, code)) ? json({ sent: true }) : json({ error: "mail" }, 502);
+  }
+  if (url.pathname === "/api/mail/verify") {
+    if (!(await gate(env, `mailtry:${ip}`, { op: "request", max: 60, cooldown: 0 })).ok) return json({ error: "too_many", retry: 3600 }, 429);
+    const code = String(body!.code ?? "");
+    if (!/^\d{6}$/.test(code)) return json({ error: "code" }, 400);
+    const out = (await (await gate(env, box, { op: "check", hash: await hmac(key, `${email}:${code}`) })).json()) as { result: string; left: number };
+    return out.result === "ok" ? json({ ok: true, token: await signToken(key, email, Date.now()) }) : json({ error: out.result, left: out.left }, 401);
+  }
+  return json({ error: "not_found" }, 404);
+}
 /** Sign-in codes over Telegram: /start asks for one, /verify answers it, /hook is where Telegram itself writes. */
 async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response> {
   if (!tgReady(env)) return json({ error: "not_configured" }, 503);
   if (url.pathname === "/api/tg/hook") {
     if (!same(req.headers.get("x-telegram-bot-api-secret-token") ?? "", await hookKey(env))) return json({ error: "key" }, 401);
+    // Switched off: still answered, or Telegram would keep sending the same message.
+    if (!tgOn(env)) return json({ ok: true });
     const m = ((await bodyOf(req)) as TgUpdate | null)?.message;
     const chat = m?.chat?.type === "private" && m.chat.id ? String(m.chat.id) : "";
     if (!chat || !(await gate(env, `tgchat:${chat}`, { op: "request", max: 30, cooldown: 0 })).ok) return json({ ok: true });
@@ -389,6 +443,7 @@ async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response
     return json({ ok: true });
   }
 
+  if (!tgOn(env)) return json({ error: "not_configured" }, 503);
   const origin = req.headers.get("origin");
   if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
   const body = await bodyOf(req);
@@ -448,6 +503,7 @@ export default {
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       return url.pathname === "/api/admin" ? admin(req, env, run) : url.pathname === "/api/app" ? app(req, env, url, run) : json({ error: "not_found" }, 404);
     }
+    if (url.pathname.startsWith("/api/mail/") && req.method === "POST") return mailCodes(req, env, url);
     if (url.pathname === "/api/tg/share" && req.method === "GET") return sharePage();
     if (url.pathname.startsWith("/api/tg/") && req.method === "POST") return telegramCodes(req, env, url);
     if (url.pathname === "/api/otp/status") return json({ ready: ready(env) });

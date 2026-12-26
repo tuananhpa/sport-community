@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Copy, KeyRound, MessageCircle, Radio } from "lucide-react";
+import { Check, Copy, KeyRound, Mail, MessageCircle, Radio } from "lucide-react";
 import { LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { positionOf, type SportProfile } from "@/lib/skills";
 import { SAFETY_ALERT } from "@/lib/safety";
 import { useStore } from "@/lib/store";
 import { RequireLogin } from "@/components/app/common";
+import { GoogleButton, MailCode } from "@/components/app/SignIn";
 import { Radar, Verified } from "@/components/app/players";
 import { Avatar, Segmented, Sheet, Title, btn, card, cx, field, useToast } from "@/components/ui";
 
@@ -16,6 +17,9 @@ function Account() {
   const router = useRouter();
   const me = useStore((s) => s.me)!;
   const sms = useStore((s) => s.sms);
+  const mail = useStore((s) => s.mail);
+  const google = useStore((s) => s.google);
+  const [adding, setAdding] = useState(false);
   const trusted = useStore((s) => s.trusted);
   const safetyWatch = useStore((s) => s.safetyWatch);
   const { act, setTrusted, setSafetyWatch } = useStore.getState();
@@ -38,7 +42,7 @@ function Account() {
           <Avatar id={me.id} size={56} />
           <div className="min-w-0 flex-1 basis-[190px]">
             <h2 id="hs" className="truncate text-lg font-semibold">{me.name}</h2>
-            <p className="num whitespace-nowrap text-muted">{formatPhone(me.phone)}</p>
+            {me.phone ? <p className="num whitespace-nowrap text-muted">{formatPhone(me.phone)}</p> : <Link href="/tu-danh-gia/" className="text-accent underline underline-offset-4">Thêm số điện thoại</Link>}
             {areas.length > 0 && <p className="text-muted">{areas.join(", ")}</p>}
             {me.verified && <p className="mt-0.5"><Verified on /></p>}
           </div>
@@ -94,6 +98,22 @@ function Account() {
           <button className={cx(btn.primary, "self-end")}>Lưu</button>
         </form>
       </section>
+      )}
+
+      {(mail || google || me.mail) && (
+        <section className={cx(card, "p-5")} aria-labelledby="em">
+          <h2 id="em" className="flex items-center gap-2 font-semibold"><Mail size={17} className="text-accent" />Email & Google</h2>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <p className={cx("min-w-0 text-[16px] [overflow-wrap:anywhere]", !me.mail && "text-muted")}>{me.mail ?? "Thêm email để lần sau nhận mã đăng nhập, kể cả khi quên mật khẩu."}</p>
+            {mail && <button type="button" className={btn.ghost} onClick={() => setAdding(true)}>{me.mail ? "Đổi email" : "Thêm email"}</button>}
+          </div>
+          {google && <div className="mt-3 border-t border-line pt-3">{me.google
+            ? <p className="flex items-center gap-1.5 text-[16px]"><Check size={17} className="text-accent" />Đã nối với Google</p>
+            : <div className="max-w-[320px]"><GoogleButton onCredential={async (credential) => { if ((await act("link-google", { credential })).ok) toast("Đã nối với Google"); }} /></div>}</div>}
+          <Sheet open={adding} onClose={() => setAdding(false)} title={me.mail ? "Đổi email" : "Thêm email"}>
+            <MailCode onProof={async (proof) => { const r = await act("link-mail", { proof }, true); if (!r.ok) return r.error; setAdding(false); toast("Đã lưu email"); }} />
+          </Sheet>
+        </section>
       )}
 
       {!sms && (

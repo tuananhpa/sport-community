@@ -5,6 +5,7 @@ import { DISTRICTS } from "@/lib/data";
 import { formatPhone } from "@/lib/phone";
 import { useStore } from "@/lib/store";
 import { uploadAvatar } from "@/lib/upload";
+import { PhoneForm } from "./SignIn";
 import { TelegramCode } from "./TelegramCode";
 import { Verified } from "./players";
 import { Avatar, Sheet, btn, card, cx, field, useToast } from "@/components/ui";
@@ -54,7 +55,7 @@ export function ProfileCard() {
         <input ref={pick} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { setAvatar(e.target.files?.[0]); e.target.value = ""; }} />
         <div className="min-w-0 flex-1 basis-[200px]">
           <h2 id="toi" className="truncate font-display text-[26px] font-extrabold leading-tight">{me.name}</h2>
-          <p className="num mt-0.5 text-[16px] text-muted">{formatPhone(me.phone)}{saved.areas.length > 0 && ` · ${saved.areas.join(", ")}`}</p>
+          <p className="num mt-0.5 text-[16px] text-muted">{[me.phone && formatPhone(me.phone), ...saved.areas].filter(Boolean).join(" · ")}</p>
           {me.verified && <p className="mt-1"><Verified on /></p>}
           {me.bio && !d && <p className="mt-2 max-w-[60ch] text-[16px] [overflow-wrap:anywhere]">{me.bio}</p>}
         </div>
@@ -70,7 +71,7 @@ export function ProfileCard() {
             <p className="text-[15px] font-medium">Số điện thoại</p>
             <div className="mt-1.5 flex h-11 items-center justify-between gap-3">
               <span className="num">{formatPhone(me.phone)}</span>
-              {tg && <button type="button" className="text-[15px] font-medium text-accent hover:underline" onClick={() => setNumber(true)}>{me.verified === "sms" ? "Đổi số" : "Xác thực hoặc đổi số"}</button>}
+              <button type="button" className="text-[15px] font-medium text-accent hover:underline" onClick={() => setNumber(true)}>{!me.phone ? "Thêm số" : !tg || me.verified === "sms" ? "Đổi số" : "Xác thực hoặc đổi số"}</button>
             </div>
           </div>
           <label className="block text-[15px] font-medium sm:col-span-2">Giới thiệu
@@ -102,12 +103,12 @@ export function ProfileCard() {
       )}
 
       <Sheet open={number} onClose={() => setNumber(false)} title="Số điện thoại">
-        <TelegramCode phone={me.phone} onProof={async (proof) => {
+        {!tg ? <PhoneForm onDone={() => { setNumber(false); toast("Đã lưu số điện thoại"); }} /> : <TelegramCode phone={me.phone} onProof={async (proof) => {
           const r = await act("verify-phone", { proof }, true);
           if (!r.ok) return r.error;
           setNumber(false);
           toast("Đã xác thực số điện thoại");
-        }} />
+        }} />}
       </Sheet>
     </section>
   );

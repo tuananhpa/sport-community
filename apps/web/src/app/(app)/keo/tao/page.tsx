@@ -11,7 +11,7 @@ import { findVenues } from "@/lib/venue";
 import { published, useMyId, useStore } from "@/lib/store";
 import { RequireLogin, matchHref } from "@/components/app/common";
 import { PositionCourt, RequireVerified } from "@/components/app/players";
-import { profileFirst } from "@/components/app/Flow";
+import { phoneFirst, profileFirst } from "@/components/app/Flow";
 import { BackLink, Segmented, btn, card, cx, field, useToast } from "@/components/ui";
 
 /** Type a name or a district, then tap a venue. Nothing is chosen until the person chooses. */
@@ -104,6 +104,7 @@ function CreateMatch() {
     if (where === "booking" && !sel) return setErr("Chọn một sân đã đặt.");
     const sv = where === "booking" && sel ? venueBySlug(sel.venueSlug, custom) : undefined;
     setErr("");
+    if (!(await phoneFirst())) return;
     setBusy(true);
     const r = await act("create-match", {
       sport: sv?.sport ?? (where === "venue" ? venueBySlug(venueSlug, custom)?.sport : sport),

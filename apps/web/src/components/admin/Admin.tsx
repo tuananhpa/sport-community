@@ -226,7 +226,7 @@ function UsersTab() {
     <div>
       <Head title="Người dùng" count={list.length} q={q} setQ={setQ} action={<button type="button" onClick={() => setEdit("new")} className={btn.primary}><Plus size={18} />Thêm người dùng</button>} />
       <Rows empty={q ? "Không tìm thấy ai." : "Chưa có ai đăng ký."}>{list.map((u) => (
-        <Row key={u.id} title={u.name} sub={<>{[formatPhone(u.phone), u.area].filter(Boolean).join(" · ")}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ"} · ghé {timeAgo(u.seen)}</>}
+        <Row key={u.id} title={u.name} sub={<>{[formatPhone(u.phone), u.mail, u.area].filter(Boolean).join(" · ")}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ"} · ghé {timeAgo(u.seen)}</>}
           tags={<>{u.role === "owner" && <Pill tone="info">Chủ sân</Pill>}{u.verified && <Pill tone="ok">Đã xác thực</Pill>}{u.banned && <Pill tone="bad">Đã khóa</Pill>}{!u.open && <Pill tone="neutral">Không nhận lời mời</Pill>}</>}
           extra={<button type="button" onClick={() => setSkills(u.id)} aria-label={`Hồ sơ của ${u.name}`} className="grid size-11 place-items-center rounded-ctl hover:bg-raised"><IdCard size={18} /></button>}
           onEdit={() => setEdit(u.id)} remove={<Remove op="del-user" id={u.id} name={u.name} note="Hồ sơ, lời mời và kèo người này đang mở sẽ mất theo, không khôi phục được. Chỉ muốn chặn thì khóa tài khoản trong phần sửa." />} />
