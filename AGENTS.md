@@ -13,7 +13,8 @@
 - **Phạm vi địa lý:** Ghi **Việt Nam** (không bó hẹp hiển thị ở riêng TP. Hồ Chí Minh trên footer/mô tả chung). Không hiển thị mục **Nguồn ảnh** ra ngoài giao diện người dùng.
 
 ## 2. Obsidian Second Brain Vault
-- Kho tri thức dự án đặt tại `obsidian-vault/` (mở trực tiếp bằng Obsidian).
+- Kho tri thức dự án đặt tại `obsidian-vault/` (mở trực tiếp bằng Obsidian). `obsidian-vault/` và `docs/` chỉ nằm trên máy, không đưa lên GitHub.
+- Không ghi email, mã tài khoản, mã project hay khóa vào tệp nào có trong git.
 - **Khi bắt đầu phiên mới hoặc sau khi full/compact context:** Đọc nhanh `obsidian-vault/00-Home.md` trước để nắm toàn bộ kiến trúc, luật nghiệp vụ và lịch sử thay đổi.
 - **Sau mỗi thay đổi lớn:** Cập nhật ghi chú tương ứng trong `obsidian-vault/` (đặc biệt `02-Product-Rules.md` và `04-Deploy-And-Ops.md`).
 
@@ -39,4 +40,4 @@
 ## 5. Build & Deploy
 - Test: `cd apps/web && npm test`
 - Build tĩnh (Windows: xóa thư mục `out` cũ trước khi build): `Remove-Item -Recurse -Force out; npm run build`
-- Deploy Cloudflare Workers (tài khoản `tuananhha1710@gmail.com`): `npx wrangler deploy`
+- Deploy Cloudflare Workers: `npx wrangler deploy`

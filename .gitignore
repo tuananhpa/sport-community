@@ -3,6 +3,13 @@
 .env.*
 *.pem
 
+.dev.vars*
+.mcp.json
+
+# Private notes and plans: they stay on this computer
+/obsidian-vault/
+/docs/
+
 # Dependencies & build outputs
 node_modules/
 .next/

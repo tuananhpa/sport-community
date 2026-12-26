@@ -6,7 +6,7 @@
  * - Exact Google Maps GPS coordinates & cleaned street addresses
  * - Real opening hours
  * - Multiple real photos per venue (up to 4 real photos/venue from Google Maps thumbnail + player review photos),
- *   uploaded server-to-server into Cloudinary CDN (res.cloudinary.com/tnywhbyp/image/upload/f_auto,q_auto/...)
+ *   uploaded server-to-server into Cloudinary CDN (res.cloudinary.com/<cloud>/image/upload/f_auto,q_auto/...)
  */
 import crypto from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
