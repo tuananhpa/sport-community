@@ -1,0 +1,8 @@
+{
+  // app.<account>.workers.dev. The Worker that holds the data keeps its own name: a renamed Worker starts with empty storage.
+  "name": "app",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "services": [{ "binding": "SITE", "service": "sport-community" }]
+}
