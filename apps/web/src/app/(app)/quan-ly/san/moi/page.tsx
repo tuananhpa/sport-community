@@ -167,7 +167,7 @@ function Wizard() {
             <div>
               <L id="pin">Tọa độ trên Google Maps</L>
               <input id="pin" value={d.pin} onChange={(e) => up({ pin: e.target.value })} aria-describedby="pinh" placeholder="10.7791, 106.6669" className={cx(field, "num")} />
-              <p id="pinh" className="mt-1.5 text-[14px] text-muted">Không bắt buộc, nhưng có thì ghim luôn đúng. Trên máy tính, bấm chuột phải vào sân trong Google Maps rồi bấm vào dãy số để chép.</p>
+              <p id="pinh" className="mt-1.5 text-[14px] text-muted">Không bắt buộc, nhưng có thì ghim luôn đúng. Trên điện thoại, nhấn giữ đúng chỗ sân trong Google Maps rồi chép dãy số hiện ra. Trên máy tính, bấm chuột phải vào sân.</p>
             </div>
             <button type="button" className={btn.ghost} onClick={() => { const e = check(); setErr(e); setSpot(e ? null : { name: d.name.trim(), ...place() }); }}>Xem ghim trên bản đồ</button>
             {spot && <><GoogleMap spot={spot} className="h-[340px]" />{spot.byAddress && <p className="text-[14px] text-muted">Không thấy ghim đỏ thì Google chưa nhận ra địa chỉ này. Bạn dán tọa độ vào ô trên.</p>}</>}

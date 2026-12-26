@@ -187,11 +187,11 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
             ) : (
               <>
                 {next && !next.startsWith("/keo") && <Link href={next} className={cx(btn.primary, "h-13 justify-between text-[16px]")}>Tiếp tục<ArrowRight size={18} /></Link>}
-                <Link href={next && next.startsWith("/keo") ? next : `/keo/?mon=${sport}`} className={cx(next && !next.startsWith("/keo") ? btn.ghost : btn.primary, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />Tìm kèo</span><ArrowRight size={18} /></Link>
+                <Link href={next && next.startsWith("/keo") ? next : `/keo/?mon=${sport}`} className={cx(next && !next.startsWith("/keo") ? btn.ghost : btn.primary, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Users size={18} />{next.startsWith("/keo/xem") ? "Quay lại kèo" : next.startsWith("/keo/tao") ? "Tiếp tục mở kèo" : "Tìm kèo"}</span><ArrowRight size={18} /></Link>
                 <Link href={`/san/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><MapPin size={18} />Tìm sân gần bạn</span><ArrowRight size={18} /></Link>
               </>
             )}
-            <Link href={`/keo/tao/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Plus size={18} />Mở kèo mới</span><ArrowRight size={18} /></Link>
+            {!next.startsWith("/keo/tao") && <Link href={`/keo/tao/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Plus size={18} />Mở kèo mới</span><ArrowRight size={18} /></Link>}
           </div>
         </section>
 

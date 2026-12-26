@@ -26,7 +26,7 @@ const OWNER = [
   { href: "/quan-ly/", label: "Tổng quan", icon: LayoutGrid },
   { href: "/quan-ly/lich/", label: "Lịch sân", icon: CalendarRange },
   { href: "/quan-ly/dat-san/", label: "Đặt sân", icon: ClipboardCheck },
-  { href: "/quan-ly/san/", label: "Sân của tôi", icon: Store },
+  { href: "/quan-ly/san/", label: "Sân của tôi", short: "Sân", icon: Store },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -126,7 +126,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <span className={cx("block text-[13px]", admin ? "text-[#8fa89a]" : "text-faint")}>{owner ? "Chủ sân" : "Người chơi"}</span>
               </span>
             </Link>
-          ) : (
+          ) : !path.startsWith("/dang-nhap") && (
             <Link href="/dang-nhap/" className="flex items-center justify-center h-10 rounded-ctl bg-ink text-white font-medium">Đăng nhập</Link>
           )}
         </div>

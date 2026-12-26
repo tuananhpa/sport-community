@@ -3,7 +3,7 @@ import path from "node:path";
 
 const CRAWLED = "d:/Sport_appstore/apps/web/src/lib/crawled-venues.json";
 const OUT_DIR = "d:/Sport_appstore/apps/web/public/assets/venues";
-const UA = "SportCommunityBot/1.0 (https://sport-community.tuananhha1710.workers.dev)";
+const UA = "SportCommunityBot/1.0 (https://app.sportcommunity.workers.dev)";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

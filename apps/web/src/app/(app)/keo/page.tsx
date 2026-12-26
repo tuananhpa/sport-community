@@ -45,7 +45,7 @@ function Games() {
   const mine = useMemo(() => matches.filter((m) => upcoming(m) && m.members.some((x) => x.userId === me?.id && x.status !== "declined")).sort(byTime), [matches, me?.id]);
   const waiting = useMemo(() => invites.filter((i) => i.status === "sent" && matches.some((m) => m.id === i.matchId && upcoming(m))), [invites, matches]);
   if (!hydrated) return <ScreenSkeleton />;
-  // Nothing to filter and nothing to choose from until someone opens a game.
+  // Level and order only matter once there is a game to choose from. The sports always show, so nobody thinks there is only one.
   const anyGame = matches.some((m) => m.visibility === "public" && upcoming(m));
   const blank = tab === "mo" ? !anyGame : tab === "moi" ? !waiting.length : !mine.length;
 
@@ -76,8 +76,8 @@ function Games() {
 
       {tab === "mo" && (
         <>
-          {anyGame && <><div className="mt-5"><SportPicker all value={sport} onChange={setSport} /></div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-5"><SportPicker all value={sport} onChange={setSport} /></div>
+          {anyGame && <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="flex h-11 items-center gap-2 rounded-card border border-line bg-surface px-3 text-[15px]">
               <span className="text-muted">Trình độ</span>
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="bg-transparent font-medium outline-none">
@@ -97,7 +97,7 @@ function Games() {
                 </select>
               </label>
             )}
-          </div></>}
+          </div>}
           <div className="mt-5">
             {rows.length === 0 ? (
               <Empty title={sport === "all" ? "Chưa có kèo nào đang thiếu người" : `Chưa có kèo ${sportById(sport).name.toLowerCase()} nào đang thiếu người`} text="Bạn mở kèo đầu tiên nhé: chọn sân, chọn giờ rồi gửi cho bạn bè." action={<div className="flex flex-wrap gap-2"><Link href={`/keo/tao/${sport === "all" ? "" : `?mon=${sport}`}`} className={btn.primary}><Plus size={18} />Mở kèo</Link><Link href={`/san/${sport === "all" ? "" : `?mon=${sport}`}`} className={btn.ghost}>Xem sân gần bạn</Link></div>} />

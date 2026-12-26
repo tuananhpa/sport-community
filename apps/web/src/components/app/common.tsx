@@ -67,9 +67,10 @@ export function MatchCard({ m }: { m: Match }) {
   const wait = m.members.filter((x) => x.status === "waitlist").length;
   const full = going.length >= m.max;
   const left = m.max - going.length;
+  const myId = useStore((s) => s.me?.id);
   const mine = useStore((s) => s.me?.skills?.[m.sport]);
   const gaps = openNeeds(m);
-  const fit = !full && !m.cancelled ? bestNeed(m.sport, gaps, mine) : null;
+  const fit = !full && !m.cancelled && !m.members.some((x) => x.userId === myId && x.status === "going") ? bestNeed(m.sport, gaps, mine) : null;
   return (
     <Link href={matchHref(m)} className="group flex flex-col">
       <LineupCourt m={m} />

@@ -58,6 +58,7 @@ function MatchView() {
   const mySkills = me?.skills?.[m.sport];
   const full = going.length >= m.max;
   const fit = full ? null : bestNeed(m.sport, gaps, mySkills);
+  const bioOf = (id: string) => (id === ME ? me?.bio : people.find((p) => p.id === id)?.bio);
   const isIn = (uid: string) => m.members.some((x) => x.userId === uid && x.status === "going");
   const withinOneHour = kickoffMsOf(m.date, m.start) - now < 60 * 60_000;
   const myLeaveRequested = !!m.leaveRequests?.some((r) => r.userId === ME);
@@ -95,6 +96,7 @@ function MatchView() {
                     {title === "Hàng chờ" && <span className="text-[13px] text-faint num">#{i + 1}</span>}
                   </div>
                   {x.pos && <p className="text-[13px] text-muted">{positionOf(m.sport, x.pos)?.name}</p>}
+                  {bioOf(x.userId) && <p className="text-[14px] text-muted [overflow-wrap:anywhere]">{bioOf(x.userId)}</p>}
                 </div>
                 {host && x.userId !== ME && !m.cancelled && (
                   <div className="flex items-center gap-1.5">
@@ -247,6 +249,7 @@ function MatchView() {
               </div>
               {people.find((p) => p.id === m.hostId)?.verified && <Verified short on />}
             </div>
+            {bioOf(m.hostId) && <p className="mt-2 text-[15px] [overflow-wrap:anywhere]">{bioOf(m.hostId)}</p>}
             {!hostDigits && !host && !m.cancelled && <p className="mt-3 text-[14px] text-muted">Vào kèo để thấy số điện thoại chủ kèo.</p>}
             {hostDigits && !host && (
               <div className="mt-3 grid grid-cols-2 gap-2">

@@ -2,7 +2,7 @@
 import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { LEVELS, SPORTS, venueBySlug, type SportId, type Venue } from "@/lib/data";
+import { DEFAULT_LOCATION, DISTRICTS, LEVELS, SPORTS, distanceKm, venueBySlug, type SportId, type Venue } from "@/lib/data";
 import { addDays, formatDay, todayISO } from "@/lib/date";
 import { formatVND } from "@/lib/money";
 import { minToHHMM } from "@/lib/pricing";
@@ -18,6 +18,14 @@ import { BackLink, Segmented, btn, card, cx, field, useToast } from "@/component
 function VenuePicker({ venues, value, onChange }: { venues: Venue[]; value: string; onChange: (slug: string) => void }) {
   const [q, setQ] = useState("");
   const picked = venues.find((v) => v.slug === value);
+  const home = useStore((s) => s.me?.areas?.[0] ?? s.me?.area);
+  // Near where the person plays first; places that teach rather than rent come last.
+  const near = useMemo(() => {
+    const at = DISTRICTS.find((x) => x.label === home) ?? DEFAULT_LOCATION;
+    const teaches = (v: Venue) => Number(/dạy|học viện|academy/i.test(v.name));
+    return [...venues].sort((a, b) => teaches(a) - teaches(b) || distanceKm(at, a) - distanceKm(at, b));
+  }, [venues, home]);
+  const found = findVenues(near, q);
   if (picked) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-card border-[1.5px] border-ink p-3">
@@ -26,7 +34,6 @@ function VenuePicker({ venues, value, onChange }: { venues: Venue[]; value: stri
       </div>
     );
   }
-  const found = findVenues(venues, q);
   return (
     <div>
       <label className={cx(field, "flex items-center gap-2 focus-within:border-ink")}>

@@ -136,7 +136,7 @@ function Room() {
         <div className={cx(card, "p-3.5 mb-3 flex items-center gap-3 sticky top-14 lg:top-2 z-10")}>
           <SportChip id={match.sport} />
           <div className="min-w-0 flex-1">
-            <p className="font-medium text-[15px] truncate num">{relativeDay(match.date)} · {minToHHMM(match.start)}–{minToHHMM(match.start + match.duration)}</p>
+            <p className="font-medium text-[15px] num">{relativeDay(match.date)} · {minToHHMM(match.start)}–{minToHHMM(match.start + match.duration)}</p>
             <p className="text-[13px] text-muted num">{going}/{match.max} người{match.cancelled ? " · đã hủy" : ""}</p>
           </div>
           {myStatus !== "going" && myStatus !== "waitlist" && !match.cancelled ? (

@@ -34,11 +34,12 @@ function Account() {
       <Title>Tài khoản</Title>
 
       <section className={cx(card, "p-5")} aria-labelledby="hs">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Avatar id={me.id} size={56} />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-[190px]">
             <h2 id="hs" className="truncate text-lg font-semibold">{me.name}</h2>
-            <p className="num text-muted">{formatPhone(me.phone)}{areas.length > 0 && ` · ${areas.join(", ")}`}</p>
+            <p className="num whitespace-nowrap text-muted">{formatPhone(me.phone)}</p>
+            {areas.length > 0 && <p className="text-muted">{areas.join(", ")}</p>}
             {me.verified && <p className="mt-0.5"><Verified on /></p>}
           </div>
           <Link href="/tu-danh-gia/" className={btn.ghost}>Sửa hồ sơ</Link>

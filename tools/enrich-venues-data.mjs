@@ -15,7 +15,7 @@ const BASE_REPORT = path.join(ROOT, "tools/base-venues-gps.json");
 
 mkdirSync(OUT_DIR, { recursive: true });
 
-const UA = "SportCommunityBot/1.0 (https://sport-community.tuananhha1710.workers.dev)";
+const UA = "SportCommunityBot/1.0 (https://app.sportcommunity.workers.dev)";
 
 const BASE_ADDRESSES = [
   { slug: "san-bong-hoa-hung", q: "Tô Hiến Thành, Quận 10, Hồ Chí Minh", fallback: [10.77985, 106.66608] },

@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { Camera, Pencil, Trash2 } from "lucide-react";
+import { Camera, Pencil, Trash2, X } from "lucide-react";
 import { DISTRICTS } from "@/lib/data";
 import { formatPhone } from "@/lib/phone";
 import { useStore } from "@/lib/store";
@@ -78,11 +78,14 @@ export function ProfileCard() {
           </label>
           <fieldset className="sm:col-span-2">
             <legend className="text-[15px] font-medium">Khu vực hay chơi, nhiều nhất 3</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {DISTRICTS.map((x) => {
-                const on = d.areas.includes(x.label);
-                return <button key={x.label} type="button" aria-pressed={on} onClick={() => (on ? up({ areas: d.areas.filter((a) => a !== x.label) }) : d.areas.length >= 3 ? toast("Bỏ bớt một khu vực trước khi thêm") : up({ areas: [...d.areas, x.label] }))} className={cx("h-9 rounded-full border px-3.5 text-[14px] font-medium transition", on ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-control")}>{x.label}</button>;
-              })}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {d.areas.map((x) => <button key={x} type="button" onClick={() => up({ areas: d.areas.filter((a) => a !== x) })} aria-label={`Bỏ ${x}`} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-[15px] font-medium text-white">{x}<X size={15} /></button>)}
+              {d.areas.length < 3 && (
+                <select value="" onChange={(e) => up({ areas: [...d.areas, e.target.value] })} aria-label="Thêm khu vực" className={cx(field, "w-auto max-w-full")}>
+                  <option value="" disabled>Thêm khu vực</option>
+                  {DISTRICTS.filter((x) => !d.areas.includes(x.label)).map((x) => <option key={x.label}>{x.label}</option>)}
+                </select>
+              )}
             </div>
           </fieldset>
           <label className="flex cursor-pointer items-center gap-3 sm:col-span-2">

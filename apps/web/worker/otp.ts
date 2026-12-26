@@ -51,7 +51,7 @@ export function check(r: Record_, hash: string, now: number): { result: "ok" | "
 
 /** Proof that a phone passed, good for the few minutes it takes to finish signing in. */
 export async function signToken(secret: string, phone: string, now: number): Promise<string> {
-  const body = b64(enc.encode(JSON.stringify({ phone, iat: now, exp: now + HOUR / 2 })));
+  const body = b64(enc.encode(JSON.stringify({ phone, iat: now, exp: now + HOUR / 2, n: newCode() })));
   return `${body}.${await hmac(secret, `token:${body}`)}`;
 }
 export async function readToken(secret: string, token: string, now: number): Promise<string | null> {

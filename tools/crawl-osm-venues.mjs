@@ -62,7 +62,7 @@ async function queryOverpass(region) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "SportCommunity/1.0 (https://sport-community.tuananhha1710.workers.dev)" },
+        headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": "SportCommunity/1.0 (https://app.sportcommunity.workers.dev)" },
         body: `data=${encodeURIComponent(q)}`,
       });
       console.log(`  [${url}] status=${res.status}`);

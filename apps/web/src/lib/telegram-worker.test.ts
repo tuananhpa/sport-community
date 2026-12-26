@@ -36,6 +36,7 @@ function setup(over: Record<string, string> = {}) {
   const raw = (path: string, body: unknown, headers: Record<string, string> = {}) => worker.fetch(new Request(`https://app.test${path}`, { method: "POST", body: body instanceof Uint8Array ? body as never : JSON.stringify(body), headers }), env as never, { waitUntil: (p) => void later.push(p) });
   const call = async (path: string, body: unknown, headers?: Record<string, string>) => { const r = await raw(path, body, headers); return { status: r.status, cookie: r.headers.get("set-cookie")?.split(";")[0] ?? "", body: (await r.json()) as Record<string, unknown> & { snap: Snapshot; link?: string; token?: string } }; };
   const hook = async (message: unknown, key?: string) => call("/api/tg/hook", { message }, { "x-telegram-bot-api-secret-token": key ?? (await hookKey(env)) });
+  const get = (path: string) => worker.fetch(new Request(`https://app.test${path}`), env as never);
   const app = (body: object, cookie = "") => call("/api/app", body, { cookie });
   const contact = (chat: number, phone: string, of = chat) => hook({ chat: { id: chat, type: "private" }, from: { id: chat }, contact: { phone_number: phone, user_id: of } });
   const open = (chat: number, link: string) => hook({ chat: { id: chat, type: "private" }, from: { id: chat }, text: `/start ${link.split("start=")[1]}` });
@@ -47,7 +48,7 @@ function setup(over: Record<string, string> = {}) {
     if (s.body.link) { await open(chat, s.body.link); await contact(chat, `84${phone.slice(1)}`); }
     return (await call("/api/tg/verify", { phone, code: code() })).body.token!;
   };
-  return { sent, store, call, raw, hook, app, contact, open, last, code, prove, later, block: (x: boolean) => { blocked = x; } };
+  return { get, sent, store, call, raw, hook, app, contact, open, last, code, prove, later, block: (x: boolean) => { blocked = x; } };
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const A = "0903214615", B = "0912345679", PASS = "mat-khau-1";
@@ -174,5 +175,42 @@ describe("the profile", () => {
     expect(JSON.stringify(gone.body)).not.toMatch(/uploads\/me-|"gone"/);
     await Promise.all(t.later);
     expect(t.store.slice(before).join()).toMatch(/image\/destroy .*public_id=sport-community%2Fuploads%2Fme-/);
+  });
+});
+
+describe("what the testers found", () => {
+  it("takes a proof once", async () => {
+    const t = setup();
+    const proof = await t.prove(7, A);
+    expect((await t.app({ op: "login-sms", proof, name: "Minh Anh" })).status).toBe(200);
+    expect((await t.app({ op: "login-sms", proof })).status).toBe(401);
+    expect((await t.app({ op: "login-sms", proof, pass: "mat-khau-moi" })).status).toBe(401);
+  });
+  it("still sends the owner a code after a stranger used up the requests for their number", async () => {
+    const t = setup();
+    await t.app({ op: "login-sms", proof: await t.prove(7, A), name: "Minh Anh" });
+    const from = Date.now();
+    for (let i = 1; i <= 7; i++) { vi.useFakeTimers({ now: from + i * 61_000, toFake: ["Date"] }); await t.call("/api/tg/start", { phone: A }); }
+    expect((await t.call("/api/tg/start", { phone: A })).status).toBe(429);
+    const s = await t.call("/api/tg/start", { phone: A, fresh: true });
+    await t.open(7, s.body.link!); await t.contact(7, "84903214615");
+    expect((await t.call("/api/tg/verify", { phone: A, code: t.code() })).status).toBe(200);
+  });
+  it("keeps a court's photo when its owner stops using it as their own, and refuses made-up addresses", async () => {
+    const t = setup();
+    const a = await t.app({ op: "register", phone: A, name: "Minh Anh", pass: PASS });
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const url = (await t.call("/api/img?for=me", jpg, { cookie: a.cookie })).body.url as string;
+    const mark = await avatarMark(a.body.snap.me!.id);
+    for (const bad of [`/assets/../../me-${mark}-fake.png`, `/assets/me-${mark}-0123456789abcdef.png`, `/api/img/c/v1/uploads/me-${mark}-fake.jpg`]) expect((await t.app({ op: "save-me", avatar: bad }, a.cookie)).status).toBe(400);
+    expect((await t.app({ op: "save-me", avatar: url }, a.cookie)).status).toBe(200);
+    expect((await t.app({ op: "add-venue", venue: { name: "Sân Của Tôi", address: "12 Lê Lợi, Quận 1", district: "Quận 1", sport: "tennis", photos: [url], open: 360, close: 1320 } }, a.cookie)).status).toBe(200);
+    await t.app({ op: "save-me", avatar: "" }, a.cookie);
+    expect((await t.get(url)).status).toBe(200);
+    // One that no court uses is really gone.
+    const alone = (await t.call("/api/img?for=me", jpg, { cookie: a.cookie })).body.url as string;
+    await t.app({ op: "save-me", avatar: alone }, a.cookie);
+    await t.app({ op: "save-me", avatar: "" }, a.cookie);
+    expect((await t.get(alone)).status).toBe(404);
   });
 });

@@ -50,6 +50,7 @@ const hashPass = async (pass: string, salt: string) => {
 /** Only our own photos: bundled ones and uploads, always by our own address. */
 const photo = (x: unknown) => {
   const s = String(x ?? "").trim();
+  if (s.includes("..")) return null;
   if (/^\/assets\/[\w./-]+$/.test(s) || /^\/api\/img\/[\w-]+$/.test(s)) return s;
   const inside = insideUrl(s);
   return INSIDE.test(inside) ? inside : null;
@@ -92,6 +93,7 @@ export class SiteDb {
       "support_msgs(id TEXT PRIMARY KEY, thread TEXT, user TEXT, name TEXT, reach TEXT, sender TEXT, text TEXT, at INT)",
       "rsvp_log(match_id TEXT, user_id TEXT, day TEXT, count INT, PRIMARY KEY(match_id, user_id, day))",
       "tg_wait(nonce TEXT PRIMARY KEY, phone TEXT, chat TEXT, proved INT, exp INT)",
+      "proof_used(id TEXT PRIMARY KEY, exp INT)",
       "images(id TEXT PRIMARY KEY, mime TEXT, bytes BLOB, size INT, uploader TEXT, at INT)",
       "settings(k TEXT PRIMARY KEY, v TEXT)",
     ]) this.sql.exec(`CREATE TABLE IF NOT EXISTS ${t}`);
@@ -300,6 +302,12 @@ export class SiteDb {
     this.sql.exec("UPDATE tg_wait SET proved=1 WHERE nonce=?", w.nonce);
     return "ok";
   }
+  private useProof(id: unknown) {
+    if (!id) return;
+    this.sql.exec("DELETE FROM proof_used WHERE exp<?", this.now());
+    if (this.one("SELECT 1 x FROM proof_used WHERE id=?", String(id))) throw new Fail("Mã này đã dùng rồi. Bạn xin mã mới nhé.", "proof", 401);
+    this.sql.exec("INSERT INTO proof_used VALUES(?,?)", String(id), this.now() + 60 * MIN);
+  }
   private linkTelegram(id: string, phone: string) {
     const w = this.one("SELECT chat FROM tg_wait WHERE phone=? AND proved=1 ORDER BY exp DESC LIMIT 1", phone);
     this.sql.exec("DELETE FROM tg_wait WHERE phone=?", phone);
@@ -313,12 +321,14 @@ export class SiteDb {
   private async avatar(x: unknown, user: string): Promise<string | undefined> {
     if (!x) return undefined;
     const url = photo(x);
-    const own = url && ((url.split("/").pop()!.startsWith(`me-${await avatarMark(user)}-`)) || !!this.one("SELECT 1 x FROM images WHERE id=? AND uploader=?", url.slice("/api/img/".length), user));
+    const own = url?.startsWith("/api/img/") && (new RegExp(`/me-${await avatarMark(user)}-[0-9a-f]{16}\\.\\w+$`).test(url) || !!this.one("SELECT 1 x FROM images WHERE id=? AND uploader=?", url.slice("/api/img/".length), user));
     if (!own) throw new Fail("Ảnh này không dùng được. Chọn ảnh khác nhé.");
-    return url;
+    return url!;
   }
   /** Ours is deleted here; one in the photo store is handed back for the Worker to delete. */
-  private dropAvatar(url: string) {
+  private dropAvatar(url: string): string | undefined {
+    // The same photo can also be on a court this person listed.
+    if (this.one("SELECT 1 x FROM venues WHERE data LIKE ?", `%${url}"%`)) return undefined;
     this.sql.exec("DELETE FROM images WHERE id=?", url.slice("/api/img/".length));
     return url;
   }
@@ -353,7 +363,7 @@ export class SiteDb {
       hue: hue(u.id),
       verified: !!u.verified,
       ...(avatar ? { avatar } : {}),
-      ...(full && bio ? { bio } : {}),
+      ...(bio ? { bio } : {}),
       ...(full ? { area: areas[0] ?? u.area, areas, ...(this.showPhoneOf(u) ? { phone: u.phone } : {}), skills: this.skillsOf(u) } : { skills: {} }),
     };
   }
@@ -448,7 +458,9 @@ export class SiteDb {
       if (old?.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
       if (!old && !c.name) return { needName: true };
       const pass = c.pass === undefined ? null : this.pass(c.pass);
-      const id = old?.id ?? (await this.addUser({ phone, name: this.name(c.name), verified: "sms" }));
+      const name = old ? old.name : this.name(c.name);
+      this.useProof(c.proofId);
+      const id = old?.id ?? (await this.addUser({ phone, name, verified: "sms" }));
       if (old && old.verified !== "sms") {
         // Whoever opened this account without proving the number loses it to the person who holds the phone: password, recovery code and all.
         this.sql.exec("DELETE FROM sessions WHERE user=?", old.id);
@@ -519,7 +531,10 @@ export class SiteDb {
       case "phone-linked": {
         const phone = this.phone(c.phone);
         if (this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, u.id)) throw new Fail("Số này thuộc tài khoản khác.", "taken", 409);
-        this.sql.exec("UPDATE users SET phone=?, verified='sms' WHERE id=?", phone, u.id);
+        this.useProof(c.proofId);
+        // The chat they had proved the old number, not this one.
+        const data = phone === u.phone ? u.data : JSON.stringify({ ...this.userData(u), tg: undefined });
+        this.sql.exec("UPDATE users SET phone=?, verified='sms', data=? WHERE id=?", phone, data, u.id);
         this.linkTelegram(u.id, phone);
         return {};
       }
@@ -1115,6 +1130,7 @@ export class SiteDb {
         const last = used.find((v) => v.photos.every((p) => p === url));
         if (last) throw new Fail(`Đây là ảnh duy nhất của ${last.name}. Thêm ảnh khác cho sân trước khi xóa.`);
         for (const v of used) this.putVenue({ ...v, photos: v.photos.filter((p) => p !== url), priceBoards: v.priceBoards?.filter((p) => p !== url) });
+        for (const x of this.all<User>("SELECT * FROM users WHERE data LIKE ?", `%${url}"%`)) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(x), avatar: undefined }), x.id);
         this.sql.exec("DELETE FROM images WHERE id=?", id);
         return {};
       }

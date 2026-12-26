@@ -273,8 +273,10 @@ async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response
     const key = await otpKey(env);
     const phone = key ? await readToken(key, String(body.proof ?? ""), Date.now()) : null;
     if (!phone) return json({ error: "Mã xác thực đã hết hạn. Bấm gửi lại mã." }, 401);
-    if (op === "verify-phone") return reply(url, await site(env, "run", { op: "phone-linked", phone, token: session(req), ...mode }));
-    return reply(url, await site(env, "run", { op: "phone-proved", phone, name: body.name, pass: body.pass, ...mode }));
+    // One proof, one use: the site keeps the mark of every proof that has done its work.
+    const proofId = await hmac(key!, `used:${String(body.proof)}`);
+    if (op === "verify-phone") return reply(url, await site(env, "run", { op: "phone-linked", phone, proofId, token: session(req), ...mode }));
+    return reply(url, await site(env, "run", { op: "phone-proved", phone, proofId, name: body.name, pass: body.pass, ...mode }));
   }
   if (op === "save-skills" && env.ANTHROPIC_API_KEY && call.token && SPORTS.some((s) => s.id === body.sport)) {
     const answers = cleanAnswers(body.sport as SportId, body);
@@ -354,8 +356,9 @@ async function admin(req: Request, env: Env, run: Run): Promise<Response> {
 
 const tgSite = async <T>(env: Env, body: unknown) => (await (await site(env, "tg", body)).json()) as T;
 /** Makes a code for this number, keeps only its hash, and sends it to the chat that proved the number. */
-async function codeTo(env: Env, chat: string, phone: string): Promise<"sent" | "wait" | "failed"> {
-  if (!(await gate(env, `tg:${phone}`, { op: "request" })).ok) return "wait";
+async function codeTo(env: Env, chat: string, phone: string, own = false): Promise<"sent" | "wait" | "failed"> {
+  // Anyone can ask for a code by typing a number. The person who holds the phone has their own allowance, so strangers cannot use it up.
+  if (!(await gate(env, `${own ? "tgown" : "tg"}:${phone}`, own ? { op: "request", max: 10, cooldown: 5000 } : { op: "request" })).ok) return "wait";
   const code = newCode();
   await gate(env, `tg:${phone}`, { op: "arm", hash: await hmac((await otpKey(env))!, `tg:${phone}:${code}`) });
   return (await sendTgCode(env, chat, code)) ? "sent" : "failed";
@@ -374,7 +377,7 @@ async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response
       const phone = own ? normalizePhone(String(m!.contact.phone_number ?? "")) : null;
       const { result } = own ? await tgSite<{ result: string }>(env, { op: "contact", chat, phone }) : { result: "card" };
       if (result === "ok") {
-        const r = await codeTo(env, chat, phone!);
+        const r = await codeTo(env, chat, phone!, true);
         if (r === "wait") await tell(env, chat, "Bạn vừa xin mã rồi. Chờ một phút rồi bấm gửi lại trên trang nhé.");
       } else await tell(env, chat, result === "card" ? "Bạn bấm nút Chia sẻ số điện thoại để gửi số của chính mình nhé." : result === "other" ? "Số Telegram này khác số bạn nhập trên trang. Quay lại trang và nhập đúng số nhé." : `Phiên này đã hết hạn. Mở lại trang đăng nhập nhé: ${url.origin}/dang-nhap/`);
       return json({ ok: true });

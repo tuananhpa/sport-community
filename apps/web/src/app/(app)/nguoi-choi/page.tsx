@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Plus } from "lucide-react";
-import { LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
+import { LEVELS, SPORTS, sportById, type Person, type SportId } from "@/lib/data";
 import { relativeDay, todayISO } from "@/lib/date";
 import { minToHHMM } from "@/lib/pricing";
-import { SKILLS, positionOf, rankForPosition } from "@/lib/skills";
+import { SKILLS, openNeeds, positionOf, rankForPosition } from "@/lib/skills";
 import { useStore } from "@/lib/store";
 import { placeOf } from "@/components/app/common";
 import { InviteButton, PlayerRow, PositionCourt } from "@/components/app/players";
@@ -22,13 +22,19 @@ function Players() {
   const toast = useToast((s) => s.show);
   const ask = params.get("mon") as SportId | null;
   const [sport, setSport] = useState<SportId>(ask && SKILLS[ask] ? ask : "bong-da");
-  const [pos, setPos] = useState(positionOf(sport, params.get("vi-tri") ?? "")?.id ?? SKILLS[sport].positions.at(-1)!.id);
+  const [pick, setPick] = useState(positionOf(sport, params.get("vi-tri") ?? "")?.id ?? "");
+  const [area, setArea] = useState("all");
   const [level, setLevel] = useState("all");
   const [mId, setMId] = useState(params.get("keo") ?? "");
   if (!hydrated) return <ScreenSkeleton />;
   const mine = matches.filter((m) => me && m.hostId === me.id && m.sport === sport && !m.cancelled && m.date >= todayISO());
   const m = mine.find((x) => x.id === mId) ?? mine[0];
-  const rows = rankForPosition(people.filter((p) => level === "all" || LEVELS[p.skills[sport]?.level ?? -1] === level), sport, pos, true);
+  // The position their own game is short of comes first.
+  const pos = positionOf(sport, pick)?.id ?? (m && openNeeds(m)[0]?.pos) ?? SKILLS[sport].positions.at(-1)!.id;
+  const setPos = (id: string) => setPick(id);
+  const areasOf = (p: Person) => (p.areas?.length ? p.areas : p.area ? [p.area] : []);
+  const areas = [...new Set(people.flatMap(areasOf))].sort((a, b) => a.localeCompare(b, "vi"));
+  const rows = rankForPosition(people.filter((p) => (level === "all" || LEVELS[p.skills[sport]?.level ?? -1] === level) && (area === "all" || areasOf(p).includes(area))), sport, pos, true);
   const name = positionOf(sport, pos)!.name.toLowerCase();
   const state = (id: string) => {
     if (m?.members.some((x) => x.userId === id && x.status === "going")) return "in";
@@ -39,7 +45,7 @@ function Players() {
   return (
     <div>
       <Title sub="Chọn vị trí đang thiếu để tìm và mời người chơi phù hợp.">Tìm người chơi</Title>
-      <SportPicker value={sport} onChange={(id) => { setSport(id); setPos(SKILLS[id].positions[0].id); }} />
+      <SportPicker value={sport} onChange={(id) => { setSport(id); setPick(""); }} />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="lg:sticky lg:top-6 lg:self-start">
@@ -49,7 +55,10 @@ function Players() {
         <section className={cx(card, "p-5")} aria-labelledby="ds">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="ds" className="font-display text-[21px] font-extrabold">Người hợp {name}</h2>
-            <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Trình độ" className={cx(field, "w-auto")}><option value="all">Mọi trình độ</option>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select>
+            <div className="flex flex-wrap gap-2">
+              {areas.length > 1 && <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Khu vực" className={cx(field, "w-auto")}><option value="all">Mọi khu vực</option>{areas.map((x) => <option key={x}>{x}</option>)}</select>}
+              <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Trình độ" className={cx(field, "w-auto")}><option value="all">Mọi trình độ</option>{LEVELS.map((l) => <option key={l}>{l}</option>)}</select>
+            </div>
           </div>
           {mine.length > 0 ? (
             <label className="mt-3 block text-[14px] text-muted">Mời vào kèo

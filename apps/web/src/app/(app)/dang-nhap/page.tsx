@@ -149,7 +149,7 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
       <div>
         <label htmlFor="phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại</label>
         <input id="phone" inputMode="tel" autoComplete="username" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-12 text-[18px]")} />
-        {mode === "up" && <p className="mt-1 text-[14px] text-muted">Chỉ người vào kèo bạn mở và chủ sân bạn đặt mới thấy số này.</p>}
+        {mode === "up" && !next.startsWith("/quan-ly") && <p className="mt-1 text-[14px] text-muted">Chỉ người vào kèo bạn mở và chủ sân bạn đặt mới thấy số này.</p>}
       </div>
       {mode === "up" && (
         <div>
@@ -294,6 +294,12 @@ const AFTER = [
   { title: "Ra sân", text: "Vào kèo là có nhóm chat để hẹn nhau. Chủ kèo xem hồ sơ rồi cũng có thể mời bạn." },
 ];
 
+const AFTER_OWNER = [
+  { title: "Điền thông tin sân", text: "Tên, địa chỉ, ảnh thật, số sân và bảng giá nếu có." },
+  { title: "Chờ admin duyệt", text: "Duyệt xong là người chơi tìm thấy sân của bạn." },
+  { title: "Nhận lượt đặt", text: "Xem lịch, xác nhận khách và sửa giá bất cứ lúc nào." },
+];
+
 function Login() {
   const next = useNext();
   const me = useStore((s) => s.me);
@@ -301,6 +307,7 @@ function Login() {
   const [stage, setStage] = useState<Stage>("form");
   const wantVenue = next.startsWith("/san");
   const wantMatch = next.startsWith("/keo");
+  const owner = next.startsWith("/quan-ly");
   if (me && !me.mustVerify && stage === "form") {
     const hasProfile = Object.keys(me.skills).length > 0;
     return (
@@ -321,7 +328,7 @@ function Login() {
       </div>
     );
   }
-  const heading = stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
+  const heading = stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : owner ? "Đăng nhập để quản lý sân" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
   return (
     <div className="mx-auto grid max-w-[940px] gap-6 pt-2 lg:grid-cols-[440px_1fr] lg:gap-14">
       <div>
@@ -331,7 +338,7 @@ function Login() {
       <aside className="lg:mt-[76px]">
         <h2 className="text-[20px] font-semibold">Đăng nhập xong thì làm gì?</h2>
         <ol className="mt-3 border-t border-line">
-          {AFTER.map(({ title, text }, i) => (
+          {(owner ? AFTER_OWNER : AFTER).map(({ title, text }, i) => (
             <li key={title} className="flex gap-4 border-b border-line py-4">
               <span className="num w-7 shrink-0 font-display text-[24px] font-extrabold leading-none text-bib-ink">{i + 1}</span>
               <span><b className="block text-[17px] font-semibold leading-tight">{title}</b><span className="mt-1 block text-[16px] text-muted">{text}</span></span>

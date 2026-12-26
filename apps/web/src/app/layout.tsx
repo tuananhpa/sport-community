@@ -8,7 +8,7 @@ const display = Anybody({ subsets: ["latin", "vietnamese"], axes: ["wdth"], vari
 const body = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], variable: "--font-body-face", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://sport-community.tuananhha1710.workers.dev"),
+  metadataBase: new URL("https://app.sportcommunity.workers.dev"),
   title: { default: `${BRAND}: tìm sân, tìm kèo`, template: `%s · ${BRAND}` },
   description: "Tìm sân có ảnh, địa chỉ và số liên hệ, vào kèo đang thiếu người, hoặc mở kèo rồi mời đúng vị trí. Bóng đá, pickleball, cầu lông, tennis, bóng rổ, bóng chuyền, bóng bàn.",
   manifest: "/manifest.webmanifest",

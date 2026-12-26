@@ -15,7 +15,7 @@ function MyVenues() {
   const priced = venues.find((v) => v.slug === pricing);
   return (
     <div className="max-w-[1000px]">
-      <Title sub="Đổi tên, địa chỉ hoặc ảnh sân thì nhắn admin ở trang Liên hệ" action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>}>Sân của tôi</Title>
+      <Title sub={<>Muốn đổi tên, địa chỉ hoặc ảnh sân thì <Link href="/lien-he/" className="font-medium text-accent underline underline-offset-4">nhắn admin</Link>.</>} action={<Link href="/quan-ly/san/moi/" className={btn.primary}><Plus size={18} />Đăng sân</Link>}>Sân của tôi</Title>
       {!venues.length && <Empty title="Bạn chưa đăng sân nào" text="Điền thông tin, tải ảnh sân và bảng giá. Admin duyệt xong là người chơi tìm thấy." />}
       <ul className="grid gap-4 sm:grid-cols-2">
         {venues.map((v) => (

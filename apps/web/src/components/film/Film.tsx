@@ -383,7 +383,7 @@ export function Film() {
         </>)}
 
         <div className="absolute bottom-4 left-4 flex items-center gap-2 sm:bottom-5 sm:left-5 md:left-10 xl:left-[max(40px,calc((100vw-1440px)/2+40px))]">
-          <button type="button" onClick={skip} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-night/75 px-3.5 text-[14px] font-medium text-white backdrop-blur transition hover:bg-night sm:h-11 sm:px-4 sm:text-[15px]"><ArrowDown size={16} />Bỏ qua phim</button>
+          <button type="button" onClick={skip} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-night/75 px-3.5 text-[14px] font-medium text-white backdrop-blur transition hover:bg-night sm:h-11 sm:px-4 sm:text-[15px]"><ArrowDown size={16} />Bỏ qua mở đầu</button>
           {panned && (
             <button type="button" onClick={resetPan} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-night/80 px-3.5 text-[13px] font-medium text-white backdrop-blur transition hover:bg-night sm:h-11 sm:px-4 sm:text-[14px]"><Move size={15} />Về giữa</button>
           )}
