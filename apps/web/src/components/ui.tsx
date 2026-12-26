@@ -71,15 +71,15 @@ export function SportChip({ id, size = "sm" }: { id: SportId; size?: "sm" | "md"
   );
 }
 
-/** Pick a sport by its court. `all` adds a first choice for every sport. */
+/** Pick a sport by its court. `all` adds a first choice for every sport. The boxes are equally wide and touch each other, so there is no gap to miss. */
 export function SportPicker<T extends SportId | "all">({ value, onChange, all, done }: { value: T; onChange: (v: T) => void; all?: boolean; done?: (id: SportId) => boolean }) {
   const rows = [...(all ? [{ id: "all" as const, name: "Tất cả" }] : []), ...SPORTS];
   return (
-    <div className="no-scrollbar -mx-4 flex gap-x-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
+    <div className="no-scrollbar -mx-4 grid auto-cols-[minmax(max-content,1fr)] grid-flow-col overflow-x-auto overflow-y-hidden border-b border-line px-2 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
       {rows.map((s) => {
         const on = value === s.id;
         return (
-          <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id as T)} className={cx("-mb-px flex shrink-0 flex-col items-center gap-1.5 whitespace-nowrap border-b-[3px] pb-2.5 pt-1 text-[15px] transition-colors", on ? "border-ink font-semibold" : "border-transparent text-muted hover:text-ink")}>
+          <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id as T)} className={cx("flex min-w-[104px] flex-col items-center gap-1.5 whitespace-nowrap rounded-t-inner border-b-[3px] px-2 pb-2.5 pt-3 text-[15px] transition-colors focus-visible:-outline-offset-2", on ? "border-ink bg-raised font-semibold" : "border-transparent text-muted hover:bg-raised hover:text-ink")}>
             {s.id === "all"
               ? <span aria-hidden="true" className="grid h-7 w-12 grid-cols-3 gap-px">{SPORTS.slice(0, 6).map((x) => <CourtArt key={x.id} sport={x.id} />)}</span>
               : <CourtArt sport={s.id} className="h-7 w-12" />}
