@@ -94,7 +94,14 @@ describe("codes over Telegram", () => {
     expect(hookCall.secret_token).toMatch(/^[\w-]{20,}$/);
     expect(JSON.stringify(s.body)).not.toContain(TOKEN);
     await t.open(7, s.body.link!);
-    expect(JSON.stringify(t.last()?.reply_markup)).toContain("request_contact");
+    const asks = t.sent.filter((x) => x.method === "sendMessage").map((x) => JSON.stringify(x.body.reply_markup));
+    expect(asks[0]).toContain("request_contact");
+    // The button people see in the message itself opens our own page, which only Telegram may frame.
+    expect(asks[1]).toContain('"web_app":{"url":"https://app.test/api/tg/share"}');
+    const page = await t.get("/api/tg/share");
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("frame-ancestors https://web.telegram.org");
+    expect(await page.text()).toContain("requestContact");
     await t.contact(7, "+84 903 214 615");
     const proof = (await t.call("/api/tg/verify", { phone: A, code: t.code() })).body.token;
     expect((await t.app({ op: "login-sms", proof })).body.needName).toBe(true);

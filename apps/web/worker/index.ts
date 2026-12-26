@@ -15,7 +15,7 @@ import { TTL, check, empty, hmac, mayRequest, newCode, readToken, same, signToke
 import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site, avatarMark } from "./site";
 import { cloudinaryReady, insideUrl, photoFrom, removePhoto, uploadToCloudinary } from "./cloudinary";
-import { askNumber, botName, hookKey, otpKey, sendByNumber, sendTgCode, tell, tgReady, type TgUpdate } from "./telegram";
+import { askNumber, botName, hookKey, otpKey, sendByNumber, sendTgCode, sharePage, tell, tgReady, type TgUpdate } from "./telegram";
 import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
 import type { SyncEnv } from "./sync";
 
@@ -384,7 +384,7 @@ async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response
       return json({ ok: true });
     }
     const nonce = m!.text?.match(/^\/start ([0-9a-f]{32})$/)?.[1];
-    if (nonce && (await tgSite<{ result: boolean }>(env, { op: "open", nonce, chat })).result) await askNumber(env, chat);
+    if (nonce && (await tgSite<{ result: boolean }>(env, { op: "open", nonce, chat })).result) await askNumber(env, chat, url.origin);
     else if (m!.text?.startsWith("/start")) await tell(env, chat, `Để nhận mã, bạn bấm Đăng nhập bằng Telegram ở trang này nhé: ${url.origin}/dang-nhap/`);
     return json({ ok: true });
   }
@@ -448,6 +448,7 @@ export default {
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       return url.pathname === "/api/admin" ? admin(req, env, run) : url.pathname === "/api/app" ? app(req, env, url, run) : json({ error: "not_found" }, 404);
     }
+    if (url.pathname === "/api/tg/share" && req.method === "GET") return sharePage();
     if (url.pathname.startsWith("/api/tg/") && req.method === "POST") return telegramCodes(req, env, url);
     if (url.pathname === "/api/otp/status") return json({ ready: ready(env) });
     if (req.method !== "POST" || !/^\/api\/otp\/(send|verify)$/.test(url.pathname)) return json({ error: "not_found" }, 404);
