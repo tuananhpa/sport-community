@@ -21,7 +21,7 @@ function useNext() {
   return /^\/(?![/\\])/.test(raw) ? raw : "";
 }
 /** Where the form is. Signing in fills `me` at once, so the page must hold the form until the code has been read. */
-type Stage = "form" | "sending" | "code";
+type Stage = "form" | "sending" | "phone" | "code";
 
 /** Phone and password: sign in, register, or self-service password reset with recovery code. */
 function Password({ onStage }: { onStage: (s: Stage) => void }) {
@@ -42,6 +42,8 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
   const [byTg, setByTg] = useState<"in" | "reset" | null>(null);
   const [proof, setProof] = useState("");
   const [issued, setIssued] = useState<string | null>(null);
+  /** Just registered: the number still has to be proved. */
+  const [prove, setProve] = useState(false);
   const [copied, setCopied] = useState(false);
   const clean = normalizePhone(phone);
 
@@ -68,7 +70,8 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
     if (r.recoveryCode) {
       setBusy(false);
       setIssued(r.recoveryCode);
-      onStage("code");
+      setProve(mode === "up" && tg);
+      onStage(mode === "up" && tg ? "phone" : "code");
       return;
     }
     finishRoute();
@@ -109,6 +112,16 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
             <button className={cx(btn.primary, "mt-4 h-12 w-full")} disabled={busy}>{busy ? "Đang xử lý…" : "Tiếp tục"}</button>
           </form>
         )}
+      </div>
+    );
+  }
+
+  if (issued && prove) {
+    const done = () => { setProve(false); onStage("code"); };
+    return (
+      <div className="space-y-4">
+        <TelegramCode auto phone={phone} onProof={async (p) => { const r = await act("verify-phone", { proof: p }, true); if (!r.ok) return r.error; done(); }} />
+        <button type="button" onClick={done} className={cx(btn.ghost, "h-12 w-full")}>Để sau</button>
       </div>
     );
   }
@@ -328,7 +341,7 @@ function Login() {
       </div>
     );
   }
-  const heading = stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : owner ? "Đăng nhập để quản lý sân" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
+  const heading = stage === "phone" ? "Xác thực số điện thoại" : stage === "code" ? "Lưu mã khôi phục" : me?.mustVerify ? "Xác thực số điện thoại" : owner ? "Đăng nhập để quản lý sân" : wantVenue ? "Đăng nhập để tìm sân" : wantMatch ? "Đăng nhập để tìm kèo" : "Đăng nhập để bắt đầu";
   return (
     <div className="mx-auto grid max-w-[940px] gap-6 pt-2 lg:grid-cols-[440px_1fr] lg:gap-14">
       <div>

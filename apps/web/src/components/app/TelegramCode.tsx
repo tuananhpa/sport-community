@@ -19,8 +19,8 @@ export function CodeBoxes({ id, value, onChange, bad, locked, note }: { id: stri
   );
 }
 
-/** Proves a phone number with a code from Telegram. `onProof` gets the server's word for it and says what went wrong, if anything. */
-export function TelegramCode({ phone: first = "", onProof }: { phone?: string; onProof: (proof: string, phone: string) => Promise<string | void> }) {
+/** Proves a phone number with a code from Telegram. `auto` asks for it without a tap. `onProof` gets the server's word for it and says what went wrong, if anything. */
+export function TelegramCode({ phone: first = "", auto, onProof }: { phone?: string; auto?: boolean; onProof: (proof: string, phone: string) => Promise<string | void> }) {
   const [phone, setPhone] = useState(first);
   const [at, setAt] = useState<{ link?: string } | null>(null);
   const [code, setCode] = useState("");
@@ -58,6 +58,9 @@ export function TelegramCode({ phone: first = "", onProof }: { phone?: string; o
     setBusy(false);
     if (wrong) { setErr(wrong); setLocked(true); }
   };
+
+  // Right after signing up the number is known, so the code is asked for at once.
+  useEffect(() => { if (auto) start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!at) {
     return (
