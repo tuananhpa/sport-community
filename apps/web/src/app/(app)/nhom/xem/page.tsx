@@ -11,6 +11,7 @@ import { useMyId, useStore, type Poll } from "@/lib/store";
 import { Live } from "@/components/Live";
 import { RequireLogin, matchHref, placeOf } from "@/components/app/common";
 import { ExpenseCard, SplitForm } from "@/components/app/Split";
+import { profileFirst } from "@/components/app/Flow";
 import { Avatar, Empty, ScreenSkeleton, Sheet, SportChip, btn, card, cx, field, personOf, useToast } from "@/components/ui";
 
 function PollCard({ p }: { p: Poll }) {
@@ -139,7 +140,7 @@ function Room() {
             <p className="text-[13px] text-muted num">{going}/{match.max} người{match.cancelled ? " · đã hủy" : ""}</p>
           </div>
           {myStatus !== "going" && myStatus !== "waitlist" && !match.cancelled ? (
-            <button className={cx(btn.accent, "h-9 px-3 text-[14px]")} onClick={async () => { const r = await act("rsvp", { id: match.id, want: "going" }); if (r.ok) toast(r.status === "waitlist" ? "Đã vào hàng chờ" : "Đã tham gia"); }}>Tham gia</button>
+            <button className={cx(btn.accent, "h-9 px-3 text-[14px]")} onClick={async () => { if (!(await profileFirst())) return; const r = await act("rsvp", { id: match.id, want: "going" }); if (r.ok) toast(r.status === "waitlist" ? "Đã vào hàng chờ" : "Đã tham gia"); }}>Tham gia</button>
           ) : (
             <Link href={matchHref(match)} prefetch={false} className="text-[14px] font-medium text-accent">Chi tiết</Link>
           )}

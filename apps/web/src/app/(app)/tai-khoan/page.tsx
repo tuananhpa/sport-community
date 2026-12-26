@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Copy, KeyRound, MessageCircle, Radio } from "lucide-react";
-import { DISTRICTS, LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
+import { LEVELS, SPORTS, sportById, type SportId } from "@/lib/data";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { positionOf, type SportProfile } from "@/lib/skills";
 import { SAFETY_ALERT } from "@/lib/safety";
@@ -20,8 +20,7 @@ function Account() {
   const safetyWatch = useStore((s) => s.safetyWatch);
   const { act, setTrusted, setSafetyWatch } = useStore.getState();
   const toast = useToast((s) => s.show);
-  const [name, setName] = useState(me.name);
-  const [areas, setAreas] = useState<string[]>(me.areas?.length ? me.areas : me.area ? [me.area] : []);
+  const areas = me.areas?.length ? me.areas : me.area ? [me.area] : [];
   const [friend, setFriend] = useState(trusted ?? { name: "", phone: "" });
   const [curPass, setCurPass] = useState("");
   const [newPass, setNewPass] = useState("");
@@ -29,16 +28,6 @@ function Account() {
   const [del, setDel] = useState(false);
   const [err, setErr] = useState("");
   const rated = SPORTS.flatMap((s) => (me.skills[s.id] ? [[s.id, me.skills[s.id]!] as [SportId, SportProfile]] : []));
-
-  const toggleArea = (label: string) => {
-    if (areas.includes(label)) {
-      if (areas.length <= 1) return toast("Cần chọn ít nhất 1 khu vực");
-      setAreas(areas.filter((x) => x !== label));
-    } else {
-      if (areas.length >= 3) return toast("Chọn tối đa 3 khu vực ưu tiên");
-      setAreas([...areas, label]);
-    }
-  };
 
   return (
     <div className="max-w-[860px] space-y-4">
@@ -52,65 +41,14 @@ function Account() {
             <p className="num text-muted">{formatPhone(me.phone)}{areas.length > 0 && ` · ${areas.join(", ")}`}</p>
             {me.verified && <p className="mt-0.5"><Verified on /></p>}
           </div>
+          <Link href="/tu-danh-gia/" className={btn.ghost}>Sửa hồ sơ</Link>
         </div>
-        <form
-          className="mt-4 space-y-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (name.trim().length < 2) return toast("Tên cần ít nhất 2 ký tự");
-            if ((await act("save-me", { name: name.trim(), areas, open: true })).ok) toast("Đã lưu");
-          }}
-        >
-          <label className="block text-[14px] text-muted">
-            Tên hiển thị
-            <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className={cx(field, "mt-1")} />
-          </label>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-[14px] text-muted">Khu vực ưu tiên</span>
-              <span className="num text-[13px] font-medium text-muted">{areas.length}/3</span>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {DISTRICTS.map((x) => {
-                const on = areas.includes(x.label);
-                return (
-                  <button
-                    key={x.label}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleArea(x.label)}
-                    className={cx("h-9 rounded-full border px-3.5 text-[14px] font-medium transition", on ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-control")}
-                  >
-                    {x.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-            <label className="flex items-center gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={!!me.showPhone}
-                onChange={async (e) => {
-                  const showPhone = e.target.checked;
-                  if ((await act("save-me", { showPhone })).ok) toast(showPhone ? "Đã hiện số điện thoại trên hồ sơ" : "Đã ẩn số điện thoại trên hồ sơ");
-                }}
-                className="size-5 accent-[#1e7a4a]"
-              />
-              <span className="text-[15px] font-medium">Hiển thị số điện thoại trên hồ sơ</span>
-            </label>
-            <button className={btn.primary}>Lưu thay đổi</button>
-          </div>
-        </form>
         {me.mustVerify && <Link href="/dang-nhap/?next=/tai-khoan/" className={cx(btn.primary, "mt-3 w-full")}>Xác thực số điện thoại</Link>}
       </section>
 
       <section className="rounded-card bg-night p-5 text-white" aria-labelledby="sc">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="sc" className="font-display text-[21px] font-extrabold">Hồ sơ của tôi</h2>
+          <h2 id="sc" className="font-display text-[21px] font-extrabold">Môn tôi chơi</h2>
           <Link href="/tu-danh-gia/" className="inline-flex h-10 items-center rounded-ctl bg-bib px-4 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450]">{rated.length ? "Sửa hoặc thêm môn" : "Tạo hồ sơ"}</Link>
         </div>
         {rated.length ? (
@@ -161,7 +99,7 @@ function Account() {
         <section className={cx(card, "p-5")} aria-labelledby="mk">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="mk" className="font-semibold flex items-center gap-2"><KeyRound size={17} className="text-accent" />Mật khẩu & mã khôi phục</h2>
-            <button
+            {me.hasPass && <button
               type="button"
               onClick={async () => {
                 const r = await act("new-recovery", {});
@@ -170,9 +108,9 @@ function Account() {
               className={cx(btn.ghost, "h-9 px-3 text-[13px]")}
             >
               Tạo mã khôi phục
-            </button>
+            </button>}
           </div>
-          <p className="mt-1 text-[14px] text-muted">Dùng mã khôi phục 8 ký tự để tự đặt lại mật khẩu ngay trên trang Đăng nhập nếu quên.</p>
+          <p className="mt-1 text-[14px] text-muted">{me.hasPass ? "Quên mật khẩu thì dùng mã khôi phục 8 ký tự để đặt lại ở trang Đăng nhập." : "Bạn chưa đặt mật khẩu. Đặt một cái để lần sau vào không cần mã."}</p>
           {recovery && (
             <div className="mt-3 flex items-center justify-between gap-2 rounded-inner border border-accent/30 bg-accent-pale/50 px-3.5 py-2.5">
               <code className="num text-[18px] font-extrabold tracking-[0.12em] text-ink">{recovery}</code>
@@ -191,13 +129,13 @@ function Account() {
                 setCurPass("");
                 setNewPass("");
                 if (r.recoveryCode) setRecovery(r.recoveryCode);
-                toast("Đã đổi mật khẩu");
+                toast("Đã lưu mật khẩu");
               }
             }}
           >
-            <label className="text-[14px] text-muted">Mật khẩu hiện tại<input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} className={cx(field, "mt-1")} /></label>
+            {me.hasPass && <label className="text-[14px] text-muted">Mật khẩu hiện tại<input type="password" value={curPass} onChange={(e) => setCurPass(e.target.value)} className={cx(field, "mt-1")} /></label>}
             <label className="text-[14px] text-muted">Mật khẩu mới (từ 8 ký tự)<input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} className={cx(field, "mt-1")} /></label>
-            <button className={cx(btn.primary, "self-end")}>Đổi mật khẩu</button>
+            <button className={cx(btn.primary, "self-end")}>{me.hasPass ? "Đổi mật khẩu" : "Đặt mật khẩu"}</button>
           </form>
         </section>
       )}

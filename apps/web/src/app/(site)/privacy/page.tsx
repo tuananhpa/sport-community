@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <Legal
       title="Chính sách quyền riêng tư"
-      updated="24/12/2026"
+      updated="26/12/2026"
       sections={[
         {
           h: "1. Mục đích của chính sách này",
@@ -20,7 +20,8 @@ export default function Privacy() {
           h: "2. Thông tin chúng tôi thu thập",
           p: [
             "Thông tin tài khoản: tên hiển thị, số điện thoại và mật khẩu (mật khẩu luôn được mã hóa an toàn, không ai có thể đọc lại).",
-            "Hồ sơ thể thao: môn chơi, trình độ, vị trí, điểm mạnh và tối đa 3 khu vực bạn ưu tiên.",
+            "Hồ sơ thể thao: môn chơi, trình độ, vị trí, điểm mạnh, tối đa 3 khu vực bạn ưu tiên, ảnh đại diện và lời giới thiệu nếu bạn thêm vào.",
+            "Telegram (chỉ khi bạn chọn nhận mã qua Telegram): số điện thoại bạn bấm chia sẻ và mã cuộc trò chuyện với bot, dùng để gửi mã đăng nhập cho bạn.",
             "Hoạt động trên trang: các kèo bạn mở hoặc tham gia, lịch đặt sân, tin nhắn trong nhóm chat, bình chọn và tin nhắn hỗ trợ gửi admin.",
             "Câu hỏi trong mục Hỏi đáp: được gửi tới một dịch vụ trả lời tự động bằng AI và người phụ trách để trả lời bạn. Đừng gửi mật khẩu hay số thẻ ở đó.",
             "Vị trí định vị (chỉ khi bạn cho phép): dùng để tìm sân gần bạn. Chúng tôi không theo dõi bạn đi đâu.",
@@ -37,7 +38,7 @@ export default function Privacy() {
         {
           h: "4. Ai có thể xem thông tin của bạn",
           p: [
-            "Người chơi khác: thấy tên, khu vực ưu tiên, trình độ, vị trí và điểm mạnh trên hồ sơ của bạn. Số điện thoại chỉ hiện trên hồ sơ khi bạn tự đánh dấu chọn cho phép hiển thị.",
+            "Người chơi khác: thấy tên, ảnh đại diện, lời giới thiệu, khu vực ưu tiên, trình độ, vị trí và điểm mạnh trên hồ sơ của bạn. Số điện thoại chỉ hiện trên hồ sơ khi bạn tự đánh dấu chọn cho phép hiển thị.",
             "Người vào kèo của bạn: khi bạn làm chủ kèo, những người đã vào kèo đó thấy số điện thoại của bạn để liên hệ. Người chưa vào kèo không thấy.",
             "Chủ sân: thấy tên và số điện thoại của người đặt sân để xác nhận giờ chơi.",
             "Ban quản trị: chỉ xem thông tin khi cần hỗ trợ tài khoản, giải quyết khiếu nại, xử lý báo cáo vi phạm hoặc khi có yêu cầu hợp pháp từ cơ quan nhà nước có thẩm quyền.",
@@ -55,7 +56,7 @@ export default function Privacy() {
         {
           h: "6. Quyền của bạn đối với dữ liệu cá nhân",
           p: [
-            "Bạn có đầy đủ quyền được biết, xem lại, chỉnh sửa thông tin cá nhân, bật/tắt hiển thị số điện thoại và yêu cầu xóa tài khoản bất cứ lúc nào trong mục Tài khoản.",
+            "Bạn có đầy đủ quyền được biết, xem lại, chỉnh sửa thông tin cá nhân, bật/tắt hiển thị số điện thoại và yêu cầu xóa tài khoản bất cứ lúc nào trong mục Hồ sơ của tôi và Tài khoản.",
             "Nếu có thắc mắc hoặc yêu cầu liên quan đến dữ liệu cá nhân, bạn có thể nhắn trực tiếp cho ban quản trị tại mục Liên hệ admin.",
           ],
         },

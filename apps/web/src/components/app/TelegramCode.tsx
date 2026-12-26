@@ -1,0 +1,96 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ExternalLink, Send } from "lucide-react";
+import { checkTelegram, startTelegram } from "@/lib/otp";
+import { formatPhone, looksFake, normalizePhone } from "@/lib/phone";
+import { btn, cx, field } from "@/components/ui";
+
+/** Six drawn boxes over one real input, so paste, autofill and screen readers behave. */
+export function CodeBoxes({ id, value, onChange, bad, locked, note }: { id: string; value: string; onChange: (v: string) => void; bad?: boolean; locked?: boolean; note?: string }) {
+  return (
+    <div className="relative">
+      <input id={id} autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} disabled={locked} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))} className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0" aria-describedby={note} aria-invalid={!!bad} />
+      <div aria-hidden="true" className="grid grid-cols-6 gap-2 rounded-ctl peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink">
+        {Array.from({ length: 6 }, (_, i) => (
+          <span key={i} className={cx("num grid h-14 place-items-center rounded-ctl border-2 font-display text-[24px] font-extrabold transition-colors", bad ? "border-bad-ink/50" : i === value.length ? "border-ink" : value[i] ? "border-control" : "border-line", locked && "opacity-50")}>{value[i]}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Proves a phone number with a code from Telegram. `onProof` gets the server's word for it and says what went wrong, if anything. */
+export function TelegramCode({ phone: first = "", onProof }: { phone?: string; onProof: (proof: string, phone: string) => Promise<string | void> }) {
+  const [phone, setPhone] = useState(first);
+  const [at, setAt] = useState<{ link?: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  const clean = normalizePhone(phone);
+
+  const start = async (fresh = false) => {
+    if (!clean || looksFake(clean)) return setErr("Số di động chưa đúng, ví dụ 0901 234 567.");
+    setErr("");
+    setBusy(true);
+    const r = await startTelegram(clean, fresh);
+    setBusy(false);
+    if (!r.ok) { if (r.retry) setWait(Math.min(r.retry, 3600)); return setErr(r.message); }
+    setCode("");
+    setLocked(false);
+    setWait(r.link ? 0 : 60);
+    setAt({ link: r.link });
+  };
+  const enter = async (v: string) => {
+    setCode(v);
+    if (v) setErr("");
+    if (v.length !== 6 || busy || !clean) return;
+    setBusy(true);
+    const r = await checkTelegram(clean, v);
+    if (!r.ok) { setBusy(false); setErr(r.message); setLocked(!!r.locked); return setCode(""); }
+    const wrong = await onProof(r.token, clean);
+    setBusy(false);
+    if (wrong) { setErr(wrong); setLocked(true); }
+  };
+
+  if (!at) {
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); start(); }}>
+        <label htmlFor="tg-phone" className="mb-1.5 block text-[15px] font-medium">Số điện thoại dùng cho Telegram</label>
+        <input id="tg-phone" inputMode="tel" autoComplete="tel" placeholder="0901 234 567" value={phone} onChange={(e) => { setPhone(e.target.value); setErr(""); }} className={cx(field, "num h-12 text-[18px]")} aria-invalid={!!err} />
+        {err && <p role="alert" className="mt-1.5 text-[15px] text-bad-ink">{err}</p>}
+        <button className={cx(btn.primary, "mt-4 h-12 w-full")} disabled={busy || wait > 0}><Send size={17} />{busy ? "Đang gửi…" : wait ? `Thử lại sau ${wait > 90 ? `${Math.ceil(wait / 60)} phút` : `${wait}s`}` : "Nhận mã qua Telegram"}</button>
+      </form>
+    );
+  }
+  return (
+    <div>
+      {at.link ? (
+        <>
+          <ol className="list-decimal space-y-1 pl-5 text-[16px]">
+            <li>Mở Telegram, bấm <b className="font-semibold">Bắt đầu</b>.</li>
+            <li>Bấm <b className="font-semibold">Chia sẻ số điện thoại</b>.</li>
+            <li>Nhập mã 6 số bạn nhận được vào đây.</li>
+          </ol>
+          <a href={at.link} target="_blank" rel="noopener noreferrer" className={cx(btn.primary, "mt-4 h-12 w-full")}><ExternalLink size={17} />Mở Telegram</a>
+        </>
+      ) : <p className="text-[16px]">Mã đã gửi vào Telegram của số <b className="num font-semibold">{formatPhone(clean!)}</b>.</p>}
+      <label htmlFor="tg-code" className="mb-1.5 mt-5 block text-[15px] font-medium">Mã 6 số</label>
+      <CodeBoxes id="tg-code" value={code} onChange={enter} bad={!!err} locked={locked} note="tg-note" />
+      <p id="tg-note" role={err ? "alert" : undefined} className={cx("mt-2 min-h-[21px] text-[14px]", err ? "text-bad-ink" : "text-muted")}>{err || (busy ? "Đang kiểm tra…" : "Mã dùng trong 5 phút.")}</p>
+      <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-2 text-[15px]">
+        <button type="button" className="text-muted hover:text-ink" onClick={() => { setAt(null); setErr(""); }}>Đổi số</button>
+        {at.link
+          ? <button type="button" className="font-medium text-accent disabled:text-faint" disabled={busy} onClick={() => start(true)}>Làm lại từ đầu</button>
+          : <button type="button" className="font-medium text-accent disabled:text-faint" disabled={busy || wait > 0} onClick={() => start()}>{wait ? `Gửi lại sau ${wait}s` : "Gửi lại mã"}</button>}
+      </div>
+      {!at.link && <button type="button" className="mt-3 text-[14px] text-muted underline underline-offset-4 hover:text-ink" disabled={busy} onClick={() => start(true)}>Không nhận được mã</button>}
+    </div>
+  );
+}

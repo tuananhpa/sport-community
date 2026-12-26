@@ -74,8 +74,9 @@ export function UserForm({ u, onClose }: { u?: AdminUser; onClose: () => void })
       <Text label="Số điện thoại" type="tel" value={d.phone} onChange={(phone) => up({ phone })} />
       <Pick label="Khu vực" value={d.area} onChange={(area) => up({ area })} options={withOld(areas, d.area)} />
       <Pick label="Vai trò" value={d.role} onChange={(x) => up({ role: x as typeof d.role })} options={[["player", "Người chơi"], ["owner", "Chủ sân"]]} />
-      <Pick label="Xác thực số" value={d.verified} onChange={(x) => up({ verified: x as typeof d.verified })} options={[["", "Chưa xác thực"], ["admin", "Admin đã kiểm tra"], ...(u?.verified === "sms" ? [["sms", "Đã nhập mã SMS"] as const] : [])]} />
+      <Pick label="Xác thực số" value={d.verified} onChange={(x) => up({ verified: x as typeof d.verified })} options={[["", "Chưa xác thực"], ["admin", "Admin đã kiểm tra"], ...(u?.verified === "sms" ? [["sms", "Đã nhập mã"] as const] : [])]} />
       <Text label={u ? "Đặt mật khẩu mới" : "Mật khẩu"} type="password" value={d.pass} onChange={(pass) => up({ pass })} hint={u ? "Để trống thì giữ mật khẩu cũ. Đổi xong người này phải đăng nhập lại." : "Từ 8 ký tự."} />
+      {u?.avatar && <div className="flex items-center gap-3 sm:col-span-2"><img src={u.avatar.replace("/api/img/c/", "/api/img/a/")} alt="" width={56} height={56} className="size-14 rounded-full object-cover" /><button type="button" className={btn.ghost} onClick={() => call("drop-avatar", u.id)}>Gỡ ảnh đại diện</button></div>}
       <Tick label="Hiện trong danh sách tìm người chơi" on={d.open} onChange={(open) => up({ open })} />
       <Tick label="Khóa tài khoản" on={d.banned} onChange={(banned) => up({ banned })} />
     </Editor>

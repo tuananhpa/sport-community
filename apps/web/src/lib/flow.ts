@@ -12,6 +12,16 @@ export function startFlowHref(target: string, me: Me | null | undefined): string
   return target;
 }
 
+/** The profile page, remembering the sport and where to go back to. */
+export function profileHref(next = ""): string {
+  const qs = new URLSearchParams();
+  const mon = extractSportParam(next);
+  if (mon) qs.set("mon", mon);
+  if (next) qs.set("next", next);
+  const q = qs.toString();
+  return q ? `/tu-danh-gia/?${q}` : "/tu-danh-gia/";
+}
+
 /** Pulls `?mon=...` from a relative target path so the profile wizard pre-selects the same sport. */
 export function extractSportParam(path: string): string | null {
   const q = path.indexOf("?");

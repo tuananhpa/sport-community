@@ -13,8 +13,9 @@ import { MAX_Q, claude, decide, type Ask } from "./chat";
 import { Desk, rulingSource, type DeskOp, type Ruling, type Ticket } from "./desk";
 import { TTL, check, empty, hmac, mayRequest, newCode, readToken, same, signToken, type Record_ } from "./otp";
 import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
-import { MAX_IMAGE, Site } from "./site";
-import { cloudinaryReady, insideUrl, photoFrom, uploadToCloudinary } from "./cloudinary";
+import { MAX_IMAGE, Site, avatarMark } from "./site";
+import { cloudinaryReady, insideUrl, photoFrom, removePhoto, uploadToCloudinary } from "./cloudinary";
+import { askNumber, botName, hookKey, otpKey, sendTgCode, tell, tgReady, type TgUpdate } from "./telegram";
 import { mail, newsOf, telegram, type NotifyEnv } from "./notify";
 import type { SyncEnv } from "./sync";
 
@@ -244,9 +245,10 @@ const COOKIE = "sc_session";
 const session = (req: Request) => req.headers.get("cookie")?.match(/(?:^|;\s*)sc_session=([0-9a-f]{64})/)?.[1];
 const tooMany = () => json({ error: "Bạn thử hơi nhiều lần. Chờ ít phút rồi thử lại nhé.", code: "too_many" }, 429);
 
-/** Passes the answer on and turns the session token into a cookie scripts cannot read. */
-async function reply(url: URL, r: Response): Promise<Response> {
-  const { token, ...data } = (await r.json()) as { token?: string | null };
+/** Passes the answer on and turns the session token into a cookie scripts cannot read. `drop` gets a profile photo that is no longer used. */
+async function reply(url: URL, r: Response, drop?: (photo: string) => void): Promise<Response> {
+  const { token, gone, ...data } = (await r.json()) as { token?: string | null; gone?: string };
+  if (gone) drop?.(gone);
   const out = json(data, r.status);
   if (token !== undefined) out.headers.append("set-cookie", `${COOKIE}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? 60 * 86_400 : 0}${url.protocol === "https:" ? "; Secure" : ""}`);
   return out;
@@ -256,8 +258,8 @@ async function reply(url: URL, r: Response): Promise<Response> {
 async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response> {
   const body = await bodyOf(req);
   const op = String(body?.op ?? "");
-  // "phone-proved" and `ai` are only ever filled in here, never taken from the browser.
-  if (!body || !op || op === "phone-proved" || "ai" in body) return json({ error: "Yêu cầu không hợp lệ." }, 400);
+  // "phone-proved", "phone-linked" and `ai` are only ever filled in here, never taken from the browser.
+  if (!body || !op || op === "phone-proved" || op === "phone-linked" || "ai" in body) return json({ error: "Yêu cầu không hợp lệ." }, 400);
   const ip = ipOf(req);
   const spend = async (key: string, max: number) => (await gate(env, key, { op: "request", max, cooldown: 0 })).ok;
   if (op === "login" && !((await spend(`login:${ip}`, 40)) && (await spend(`login:${normalizePhone(String(body.phone ?? "")) ?? "?"}`, 20)))) return tooMany();
@@ -265,11 +267,14 @@ async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response
   if (op === "change-password" && !(await spend(`password:${ip}`, 20))) return tooMany();
   if (op === "register" && !(await spend(`register:${ip}`, 20))) return tooMany();
   if ((op === "contact" || op === "lead") && !(await spend(`contact:${ip}`, 8))) return tooMany();
-  const call = { ...body, token: session(req), sms: ready(env) };
-  if (op === "login-sms") {
-    const phone = env.OTP_SECRET ? await readToken(env.OTP_SECRET, String(body.proof ?? ""), Date.now()) : null;
+  const mode = { sms: ready(env), tg: tgReady(env) };
+  const call = { ...body, token: session(req), ...mode };
+  if (op === "login-sms" || op === "verify-phone") {
+    const key = await otpKey(env);
+    const phone = key ? await readToken(key, String(body.proof ?? ""), Date.now()) : null;
     if (!phone) return json({ error: "Mã xác thực đã hết hạn. Bấm gửi lại mã." }, 401);
-    return reply(url, await site(env, "run", { op: "phone-proved", phone, name: body.name, sms: true }));
+    if (op === "verify-phone") return reply(url, await site(env, "run", { op: "phone-linked", phone, token: session(req), ...mode }));
+    return reply(url, await site(env, "run", { op: "phone-proved", phone, name: body.name, pass: body.pass, ...mode }));
   }
   if (op === "save-skills" && env.ANTHROPIC_API_KEY && call.token && SPORTS.some((s) => s.id === body.sport)) {
     const answers = cleanAnswers(body.sport as SportId, body);
@@ -289,12 +294,12 @@ async function app(req: Request, env: Env, url: URL, run: Run): Promise<Response
   const news = newsOf(op);
   // At most 30 an hour, so a flood of messages does not flood the phone too.
   if (done.ok && news) run.waitUntil(spend("telegram:all", 30).then((ok) => ok && telegram(env, `${news}\n${url.origin}/admin/`)));
-  return reply(url, done);
+  return reply(url, done, (p) => run.waitUntil(removePhoto(env, p)));
 }
 
 async function images(req: Request, env: Env, url: URL): Promise<Response> {
   if (req.method === "GET") {
-    if (/^\/api\/img\/[cs]\//i.test(url.pathname)) return (await photoFrom(env, url.pathname, req.headers.get("accept") ?? "image/*")) ?? json({ error: "not_found" }, 404);
+    if (/^\/api\/img\/[csa]\//i.test(url.pathname)) return (await photoFrom(env, url.pathname, req.headers.get("accept") ?? "image/*")) ?? json({ error: "not_found" }, 404);
     const id = url.pathname.slice("/api/img/".length);
     if (!/^img-[0-9a-f]{16}$/.test(id)) return json({ error: "not_found" }, 404);
     const r = await env.SITE.get(env.SITE.idFromName("site")).fetch(`https://site/image?id=${id}`);
@@ -315,7 +320,7 @@ async function images(req: Request, env: Env, url: URL): Promise<Response> {
   const mime = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e ? "image/png" : String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12)) === "RIFFWEBP" ? "image/webp" : null;
   if (!mime) return json({ error: "Chỉ nhận ảnh JPG, PNG hoặc WEBP." }, 415);
   if (cloudinaryReady(env)) {
-    const uploaded = await uploadToCloudinary(env, bytes, mime);
+    const uploaded = await uploadToCloudinary(env, bytes, mime, !admin && url.searchParams.get("for") === "me" ? `me-${await avatarMark(by)}-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}` : undefined);
     if (uploaded) {
       return json({ url: insideUrl(uploaded.url), size: uploaded.size, at: Date.now(), by: admin ? "admin" : "user" });
     }
@@ -332,14 +337,84 @@ async function adminGate(req: Request, env: Env) {
   await gate(env, name, { op: "request", max: 20, cooldown: 0 });
   return false;
 }
-async function admin(req: Request, env: Env): Promise<Response> {
+async function admin(req: Request, env: Env, run: Run): Promise<Response> {
   if (!strong(env.ADMIN_KEY)) return json({ error: "Trang admin chưa bật. Cần đặt ADMIN_KEY trên máy chủ, xem README.", code: "not_configured" }, 503);
   if (!(await adminGate(req, env))) return json({ error: "Mã admin không đúng.", code: "key" }, 401);
   const body = (await bodyOf(req)) ?? {};
   const done = await site(env, "admin", body);
+  if ((body.op === "del-user" || body.op === "drop-avatar") && done.ok) {
+    const { gone, ...rest } = (await done.json()) as { gone?: string };
+    if (gone) run.waitUntil(removePhoto(env, gone));
+    return json(rest);
+  }
   if (body.op !== "reply-inbox" || !done.ok) return done;
   const { mail: m, ...rest } = (await done.json()) as { mail?: { to: string; text: string } };
   return json({ ...rest, mailed: !!m && (await mail(env, m.to, "Sport Community trả lời tin nhắn của bạn", m.text)) });
+}
+
+const tgSite = async <T>(env: Env, body: unknown) => (await (await site(env, "tg", body)).json()) as T;
+/** Makes a code for this number, keeps only its hash, and sends it to the chat that proved the number. */
+async function codeTo(env: Env, chat: string, phone: string): Promise<"sent" | "wait" | "failed"> {
+  if (!(await gate(env, `tg:${phone}`, { op: "request" })).ok) return "wait";
+  const code = newCode();
+  await gate(env, `tg:${phone}`, { op: "arm", hash: await hmac((await otpKey(env))!, `tg:${phone}:${code}`) });
+  return (await sendTgCode(env, chat, code)) ? "sent" : "failed";
+}
+/** Sign-in codes over Telegram: /start asks for one, /verify answers it, /hook is where Telegram itself writes. */
+async function telegramCodes(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!tgReady(env)) return json({ error: "not_configured" }, 503);
+  if (url.pathname === "/api/tg/hook") {
+    if (!same(req.headers.get("x-telegram-bot-api-secret-token") ?? "", await hookKey(env))) return json({ error: "key" }, 401);
+    const m = ((await bodyOf(req)) as TgUpdate | null)?.message;
+    const chat = m?.chat?.type === "private" && m.chat.id ? String(m.chat.id) : "";
+    if (!chat || !(await gate(env, `tgchat:${chat}`, { op: "request", max: 30, cooldown: 0 })).ok) return json({ ok: true });
+    if (m!.contact) {
+      // A contact card can be anybody's. Only the sender's own carries their id.
+      const own = !!m!.from?.id && m!.contact.user_id === m!.from.id;
+      const phone = own ? normalizePhone(String(m!.contact.phone_number ?? "")) : null;
+      const { result } = own ? await tgSite<{ result: string }>(env, { op: "contact", chat, phone }) : { result: "card" };
+      if (result === "ok") {
+        const r = await codeTo(env, chat, phone!);
+        if (r === "wait") await tell(env, chat, "Bạn vừa xin mã rồi. Chờ một phút rồi bấm gửi lại trên trang nhé.");
+      } else await tell(env, chat, result === "card" ? "Bạn bấm nút Chia sẻ số điện thoại để gửi số của chính mình nhé." : result === "other" ? "Số Telegram này khác số bạn nhập trên trang. Quay lại trang và nhập đúng số nhé." : `Phiên này đã hết hạn. Mở lại trang đăng nhập nhé: ${url.origin}/dang-nhap/`);
+      return json({ ok: true });
+    }
+    const nonce = m!.text?.match(/^\/start ([0-9a-f]{32})$/)?.[1];
+    if (nonce && (await tgSite<{ result: boolean }>(env, { op: "open", nonce, chat })).result) await askNumber(env, chat);
+    else if (m!.text?.startsWith("/start")) await tell(env, chat, `Để nhận mã, bạn bấm Đăng nhập bằng Telegram ở trang này nhé: ${url.origin}/dang-nhap/`);
+    return json({ ok: true });
+  }
+
+  const origin = req.headers.get("origin");
+  if (origin && origin !== url.origin) return json({ error: "origin" }, 403);
+  const body = await bodyOf(req);
+  const phone = normalizePhone(String(body?.phone ?? ""));
+  if (!phone || looksFake(phone)) return json({ error: "phone" }, 400);
+  const ip = ipOf(req);
+
+  if (url.pathname === "/api/tg/start") {
+    const byIp = await gate(env, `ip:${ip}`, { op: "request", max: 15, cooldown: 0 });
+    if (!byIp.ok) return json({ error: "too_many", ...((await byIp.json()) as object) }, 429);
+    const at = await tgSite<{ chat?: string; nonce?: string }>(env, { op: "start", phone, fresh: !!body!.fresh });
+    if (at.chat) {
+      const r = await codeTo(env, at.chat, phone);
+      if (r === "sent") return json({ sent: true });
+      if (r === "wait") return json({ error: "too_many", retry: 60 }, 429);
+      // They may have blocked the bot or left Telegram: start over with the link.
+      Object.assign(at, await tgSite<{ nonce?: string }>(env, { op: "start", phone, fresh: true }));
+    }
+    const name = await botName(env, url.origin);
+    return name ? json({ link: `https://t.me/${name}?start=${at.nonce}` }) : json({ error: "telegram" }, 502);
+  }
+  if (url.pathname === "/api/tg/verify") {
+    if (!(await gate(env, `tgtry:${ip}`, { op: "request", max: 60, cooldown: 0 })).ok) return json({ error: "too_many", retry: 3600 }, 429);
+    const code = String(body!.code ?? "");
+    if (!/^\d{6}$/.test(code)) return json({ error: "code" }, 400);
+    const key = (await otpKey(env))!;
+    const out = (await (await gate(env, `tg:${phone}`, { op: "check", hash: await hmac(key, `tg:${phone}:${code}`) })).json()) as { result: string; left: number };
+    return out.result === "ok" ? json({ ok: true, token: await signToken(key, phone, Date.now()) }) : json({ error: out.result, left: out.left }, 401);
+  }
+  return json({ error: "not_found" }, 404);
 }
 
 export default {
@@ -361,8 +436,9 @@ export default {
       if (req.method !== "GET" && (req.headers.get("origin") ?? url.origin) !== url.origin) return json({ error: "origin" }, 403);
       if (url.pathname.startsWith("/api/img")) return images(req, env, url);
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
-      return url.pathname === "/api/admin" ? admin(req, env) : url.pathname === "/api/app" ? app(req, env, url, run) : json({ error: "not_found" }, 404);
+      return url.pathname === "/api/admin" ? admin(req, env, run) : url.pathname === "/api/app" ? app(req, env, url, run) : json({ error: "not_found" }, 404);
     }
+    if (url.pathname.startsWith("/api/tg/") && req.method === "POST") return telegramCodes(req, env, url);
     if (url.pathname === "/api/otp/status") return json({ ready: ready(env) });
     if (req.method !== "POST" || !/^\/api\/otp\/(send|verify)$/.test(url.pathname)) return json({ error: "not_found" }, 404);
     const origin = req.headers.get("origin");

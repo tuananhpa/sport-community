@@ -77,7 +77,7 @@ export const venueBySlug = (slug: string, list: Venue[] = VENUES) => list.find((
 /** Lowest hourly price, or null while the venue has no published prices. */
 export const minPrice = (v: Pick<Venue, "rules">) => (v.rules.length ? Math.min(...v.rules.map((r) => r.price)) : null);
 
-export type Person = { id: string; name: string; hue: number; verified: boolean; area?: string; areas?: string[]; phone?: string; skills: Partial<Record<SportId, SportProfile>> };
+export type Person = { id: string; name: string; hue: number; verified: boolean; area?: string; areas?: string[]; phone?: string; avatar?: string; bio?: string; skills: Partial<Record<SportId, SportProfile>> };
 
 /** Made-up players for the intro pages only: strong at what their position needs, the same on every visit. */
 function sample(seed: string, plays: Partial<Record<SportId, [pos: string, level: number]>>): Person["skills"] {

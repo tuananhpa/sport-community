@@ -13,6 +13,7 @@ import { minToHHMM } from "@/lib/pricing";
 import { useMyId, useStore } from "@/lib/store";
 import { venueHref } from "@/lib/venue";
 import { LineupCourt, loginHref, placeOf } from "@/components/app/common";
+import { profileFirst } from "@/components/app/Flow";
 import { Avatar, BackLink, Empty, Pill, Qr, ScreenSkeleton, Sheet, SportChip, btn, card, cx, personOf, useHydrated, useNow, useToast } from "@/components/ui";
 
 function askState(m: { invited?: { userId: string; status: string }[] }, id: string, inside: boolean) {
@@ -64,6 +65,7 @@ function MatchView() {
 
   const answer = async (want: "going" | "declined", pos?: string) => {
     if (!me || (me.mustVerify && want === "going")) return router.push(loginHref(`/keo/xem/?id=${m.id}`));
+    if (want === "going" && !(await profileFirst())) return;
     const r = await act("rsvp", { id: m.id, want, pos });
     if (r.ok) toast(r.status === "going" ? "Đã tham gia kèo" : r.status === "waitlist" ? "Kèo đã đủ, bạn đang ở hàng chờ" : "Đã hủy tham gia");
   };
@@ -146,7 +148,7 @@ function MatchView() {
         <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-night p-4 text-white sm:p-5" aria-label="Lời mời">
           <p className="text-[17px]"><b className="font-semibold">{personOf(invite.fromId).name}</b> mời bạn{invite.pos ? ` chơi ${positionOf(m.sport, invite.pos)?.name.toLowerCase()}` : " vào kèo này"}.</p>
           <div className="flex gap-2">
-            <button onClick={async () => { const r = await act("answer", { id: invite.id, yes: true }); if (r.ok) toast(r.status === "waitlist" ? "Kèo vừa đủ, bạn đang ở hàng chờ" : "Đã tham gia kèo"); }} className="h-11 rounded-ctl bg-bib px-5 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450] active:scale-[.98]">Tham gia</button>
+            <button onClick={async () => { if (!(await profileFirst())) return; const r = await act("answer", { id: invite.id, yes: true }); if (r.ok) toast(r.status === "waitlist" ? "Kèo vừa đủ, bạn đang ở hàng chờ" : "Đã tham gia kèo"); }} className="h-11 rounded-ctl bg-bib px-5 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450] active:scale-[.98]">Tham gia</button>
             <button onClick={async () => { if ((await act("answer", { id: invite.id, yes: false })).ok) toast("Đã từ chối lời mời"); }} className="h-11 rounded-ctl border border-white/40 px-4 font-medium transition hover:bg-white/10">Từ chối</button>
           </div>
         </section>

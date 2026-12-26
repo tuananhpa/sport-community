@@ -118,7 +118,7 @@ describe("one-time code", () => {
     expect(await readToken("k", t, 2000)).toBe("0901234568");
     expect(await readToken("other", t, 2000)).toBeNull();
     expect(await readToken("k", `x${t}`, 2000)).toBeNull();
-    expect(await readToken("k", t, 1000 + 31 * 24 * HOUR)).toBeNull();
+    expect(await readToken("k", t, 1000 + HOUR)).toBeNull();
   });
 });
 

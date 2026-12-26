@@ -10,13 +10,13 @@ export type CloudinaryEnv = {
 
 /**
  * Photos live in Cloudinary, but no browser ever learns that: pages only carry /api/img/c/<version>/<path> (or /s/ for the small one)
- * and the Worker fetches the picture. Only our folder and these two sizes can be asked for, so nobody can run up the bill or look around.
+ * and the Worker fetches the picture. Only our folder and these three sizes can be asked for, so nobody can run up the bill or look around.
  */
 const FOLDER = "sport-community/";
-const SIZES: Record<string, string> = { c: "f_auto,q_auto", s: "f_auto,q_auto,w_640,c_fill" };
+const SIZES: Record<string, string> = { c: "f_auto,q_auto", s: "f_auto,q_auto,w_640,c_fill", a: "f_auto,q_auto,w_192,h_192,c_fill" };
 const STORED = /https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/(?:[a-z]+_[^/"]*\/)?(v\d+)\/sport-community\/((?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp))/gi;
 export const insideUrl = (text: string) => text.replace(STORED, "/api/img/c/$1/$2");
-export const INSIDE = /^\/api\/img\/([cs])\/(v\d+)\/((?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp))$/i;
+export const INSIDE = /^\/api\/img\/([csa])\/(v\d+)\/((?:[\w-]+\/)*[\w-]+\.(?:jpe?g|png|webp))$/i;
 
 export async function photoFrom(env: CloudinaryEnv, pathname: string, accept: string): Promise<Response | null> {
   const m = pathname.match(INSIDE);
@@ -55,6 +55,16 @@ function bytesToBase64(bytes: Uint8Array): string {
     bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
   return btoa(bin);
+}
+
+/** A photo nobody shows any more. Only profile photos (`me-…`) are ever deleted this way. */
+export async function removePhoto(env: CloudinaryEnv, url: string): Promise<void> {
+  const m = url.match(INSIDE);
+  if (!m || !cloudinaryReady(env) || !/(?:^|\/)me-[0-9a-f]{16}-[0-9a-f]{16}\.\w+$/.test(m[3])) return;
+  const public_id = `${FOLDER}${m[3].replace(/\.\w+$/, "")}`, timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = await sha1Hex(`invalidate=true&public_id=${public_id}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET!.trim()}`);
+  const r = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME!.trim())}/image/destroy`, { method: "POST", body: new URLSearchParams({ public_id, timestamp, invalidate: "true", api_key: env.CLOUDINARY_API_KEY!.trim(), signature }) }).catch(() => null);
+  if (!r?.ok) console.error(JSON.stringify({ at: "photo.remove", status: r?.status ?? 0 }));
 }
 
 export async function uploadToCloudinary(

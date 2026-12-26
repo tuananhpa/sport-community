@@ -25,7 +25,7 @@ export const RULES: Rule[] = [
   { id: "hanh-vi", topic: "Ứng xử", q: "Hành vi nào bị cấm?", a: "Không đăng nội dung xúc phạm, lừa đảo, quảng cáo trái phép trong nhóm chat, không tạo kèo hay sân giả. Vi phạm có thể bị gỡ nội dung và khóa tài khoản." },
   { id: "trach-nhiem", topic: "Trách nhiệm", q: "Chấn thương hoặc mất đồ ở sân thì sao?", a: "Sport Community không chịu trách nhiệm về chấn thương, mất mát tài sản tại sân hay các khoản chuyển tiền giữa người dùng. Kiểm tra kỹ thông tin người nhận trước khi chuyển khoản." },
   { id: "rieng-tu", topic: "Riêng tư", q: "Ai thấy số điện thoại của tôi?", a: "Chủ sân thấy tên và số điện thoại của người đặt sân của họ. Khi bạn làm chủ kèo, người đã vào kèo thấy số để liên hệ. Admin thấy số để hỗ trợ tài khoản. Người chơi khác không thấy, trừ khi bạn tự bật hiện số trên hồ sơ." },
-  { id: "lien-he", topic: "Hỗ trợ", faq: true, q: "Cần hỗ trợ thì liên hệ ai?", a: "Vào trang Liên hệ admin để nhắn trực tiếp trong khung chat. Quên mật khẩu bạn có thể tự đặt lại bằng mã khôi phục ngay trên trang Đăng nhập; nếu chưa lưu mã hoặc muốn xóa dữ liệu thì nhắn admin hỗ trợ." },
+  { id: "lien-he", topic: "Hỗ trợ", faq: true, q: "Cần hỗ trợ thì liên hệ ai?", a: "Vào trang Liên hệ admin để nhắn trực tiếp trong khung chat. Quên mật khẩu bạn có thể tự đặt lại bằng mã khôi phục hoặc Telegram ngay trên trang Đăng nhập; nếu chưa lưu mã hoặc muốn xóa dữ liệu thì nhắn admin hỗ trợ." },
 ];
 
 export type Source = { id: string; label: string; href?: string; text: string };

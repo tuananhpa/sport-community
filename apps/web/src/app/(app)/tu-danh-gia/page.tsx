@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, MapPin, Pencil, Plus, Radio, Sparkles, Users } from "lucide-react";
-import { DISTRICTS, LEVELS, LEVEL_NOTES, SPORTS, sportById, type SportId } from "@/lib/data";
+import { LEVELS, LEVEL_NOTES, SPORTS, sportById, type SportId } from "@/lib/data";
 import { normalizePhone } from "@/lib/phone";
 import { MAX_STRENGTHS, SKILLS, positionOf, strengthNames, type SportProfile } from "@/lib/skills";
 import { SAFETY_ALERT } from "@/lib/safety";
 import { useStore } from "@/lib/store";
 import { CourtArt } from "@/components/CourtArt";
 import { RequireLogin } from "@/components/app/common";
+import { ProfileCard } from "@/components/app/ProfileCard";
 import { PositionCourt, Radar, StrengthPicker } from "@/components/app/players";
 import { SportPicker, Title, btn, card, cx, field, useToast } from "@/components/ui";
 
@@ -67,6 +68,8 @@ function Profile() {
   return (
     <div>
       <Title>Hồ sơ của tôi</Title>
+      <ProfileCard />
+      <h2 className="mb-3 font-display text-[22px] font-extrabold">Môn tôi chơi</h2>
       <SportPicker value={sport} onChange={pickSport} done={(id) => !!me.skills[id]} />
 
       <div ref={top} className="scroll-mt-20" />
@@ -150,22 +153,12 @@ function Profile() {
 }
 
 function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; next: string; edit: () => void }) {
-  const me = useStore((s) => s.me)!;
   const trusted = useStore((s) => s.trusted);
   const safetyWatch = useStore((s) => s.safetyWatch);
-  const { act, setTrusted, setSafetyWatch } = useStore.getState();
+  const { setTrusted, setSafetyWatch } = useStore.getState();
   const toast = useToast((s) => s.show);
   const best = positionOf(sport, p.best ?? p.positions[0])!;
-  const areas = me.areas?.length ? me.areas : me.area ? [me.area] : [];
   const [friend, setFriend] = useState(trusted ?? { name: "", phone: "" });
-
-  const toggleArea = async (label: string) => {
-    const has = areas.includes(label);
-    if (has && areas.length <= 1) return toast("Cần chọn ít nhất 1 khu vực");
-    if (!has && areas.length >= 3) return toast("Chọn tối đa 3 khu vực ưu tiên");
-    const updated = has ? areas.filter((x) => x !== label) : [...areas, label];
-    if ((await act("save-me", { areas: updated, open: true })).ok) toast("Đã lưu khu vực");
-  };
 
   return (
     <div className="mt-5 grid gap-5 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
@@ -200,41 +193,6 @@ function Result({ sport, p, next, edit }: { sport: SportId; p: SportProfile; nex
             )}
             <Link href={`/keo/tao/?mon=${sport}`} className={cx(btn.ghost, "h-13 justify-between text-[16px]")}><span className="inline-flex items-center gap-2"><Plus size={18} />Mở kèo mới</span><ArrowRight size={18} /></Link>
           </div>
-        </section>
-
-        <section className={cx(card, "p-5")} aria-labelledby="hien">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="hien" className="font-semibold">Khu vực ưu tiên</h2>
-            <span className="num text-[13px] font-medium text-muted">{areas.length}/3</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {DISTRICTS.map((x) => {
-              const on = areas.includes(x.label);
-              return (
-                <button
-                  key={x.label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleArea(x.label)}
-                  className={cx("h-9 rounded-full border px-3.5 text-[14px] font-medium transition", on ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-control")}
-                >
-                  {x.label}
-                </button>
-              );
-            })}
-          </div>
-          <label className="mt-4 flex items-center gap-3 border-t border-line pt-4 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={!!me.showPhone}
-              onChange={async (e) => {
-                const showPhone = e.target.checked;
-                if ((await act("save-me", { showPhone })).ok) toast(showPhone ? "Đã hiển thị số điện thoại trên hồ sơ" : "Đã ẩn số điện thoại trên hồ sơ");
-              }}
-              className="size-5 accent-[#1e7a4a]"
-            />
-            <span className="text-[15px] font-medium">Hiển thị số điện thoại trên hồ sơ</span>
-          </label>
         </section>
 
         {SAFETY_ALERT && (

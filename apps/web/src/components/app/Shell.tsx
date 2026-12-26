@@ -5,7 +5,7 @@ import { Bell, CalendarDays, LifeBuoy, IdCard, UserSearch, LayoutGrid, MapPin, M
 import { BRAND } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { Live } from "@/components/Live";
-import { FlowBar } from "@/components/app/Flow";
+import { ProfileAsk } from "@/components/app/Flow";
 import { SafetyMonitor } from "@/components/app/SafetyMonitor";
 import { SAFETY_ALERT } from "@/lib/safety";
 import { ChatBot, ChatButton } from "@/components/ChatBot";
@@ -149,7 +149,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         {!online && <p role="status" className="bg-warn-bg px-4 py-2 text-[14px] text-warn-ink lg:px-10">Chưa kết nối được máy chủ nên chỉ xem được danh sách sân. Trang sẽ tự thử lại.</p>}
-        {!admin && <FlowBar />}
         <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 pt-4 sm:pt-5 lg:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-12">{children}</main>
       </div>
 
@@ -175,6 +174,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Live />
       {SAFETY_ALERT && <SafetyMonitor />}
       <Toaster />
+      <ProfileAsk />
       {!admin && <ChatBot inApp />}
     </div>
   );

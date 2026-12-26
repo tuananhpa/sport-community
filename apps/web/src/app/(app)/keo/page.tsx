@@ -9,6 +9,7 @@ import { minToHHMM } from "@/lib/pricing";
 import { bestNeed, openNeeds, positionOf } from "@/lib/skills";
 import { useStore, type Invite, type Match } from "@/lib/store";
 import { MatchCard, loginHref, matchHref, placeOf } from "@/components/app/common";
+import { profileFirst } from "@/components/app/Flow";
 import { Avatar, Empty, ScreenSkeleton, SportChip, SportPicker, Title, btn, card, cx, personOf, useHydrated, useToast } from "@/components/ui";
 
 type Tab = "mo" | "moi" | "toi";
@@ -130,6 +131,7 @@ function InviteCard({ i }: { i: Invite }) {
   const toast = useToast((s) => s.show);
   const [busy, setBusy] = useState(false);
   const answer = async (yes: boolean) => {
+    if (yes && !(await profileFirst())) return;
     setBusy(true);
     const r = await act("answer", { id: i.id, yes });
     setBusy(false);

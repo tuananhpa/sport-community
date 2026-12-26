@@ -15,8 +15,8 @@ export async function sendCode(phone: string, turnstile?: string): Promise<SendR
   return { ok: false, message: "Nhà mạng chưa nhận tin. Thử lại sau ít phút." };
 }
 
-export async function verifyCode(phone: string, code: string): Promise<VerifyResult> {
-  const r = await post("/api/otp/verify", { phone, code }).catch(() => null);
+export async function verifyCode(phone: string, code: string, path = "/api/otp/verify"): Promise<VerifyResult> {
+  const r = await post(path, { phone, code }).catch(() => null);
   if (!r) return { ok: false, message: "Mất mạng, chưa kiểm tra được mã." };
   const j = (await r.json().catch(() => ({}))) as { token?: string; error?: string; left?: number };
   if (r.ok && j.token) return { ok: true, token: j.token };
@@ -24,3 +24,15 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyRes
   if (j.error === "locked") return { ok: false, locked: true, message: "Sai quá 5 lần. Bấm gửi lại mã." };
   return { ok: false, message: j.left ? `Mã chưa đúng, còn ${j.left} lần thử.` : "Mã chưa đúng." };
 }
+
+/** Codes over Telegram. `link` opens the bot the first time; after that the code goes straight to the chat. */
+export async function startTelegram(phone: string, fresh = false): Promise<{ ok: true; link?: string } | { ok: false; message: string; retry?: number }> {
+  const r = await post("/api/tg/start", { phone, fresh }).catch(() => null);
+  if (!r) return { ok: false, message: "Mất mạng, chưa gửi được mã. Thử lại nhé." };
+  const j = (await r.json().catch(() => ({}))) as { link?: string; error?: string; retry?: number };
+  if (r.ok) return { ok: true, link: j.link };
+  if (j.error === "too_many") return { ok: false, retry: j.retry ?? 60, message: "Bạn vừa xin mã rồi. Chờ một chút rồi thử lại nhé." };
+  if (j.error === "phone") return { ok: false, message: "Số di động chưa đúng, ví dụ 0901 234 567." };
+  return { ok: false, message: "Chưa kết nối được Telegram. Bạn dùng mật khẩu, hoặc thử lại sau ít phút." };
+}
+export const checkTelegram = (phone: string, code: string) => verifyCode(phone, code, "/api/tg/verify");

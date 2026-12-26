@@ -49,9 +49,9 @@ export function check(r: Record_, hash: string, now: number): { result: "ok" | "
   return { result: tries >= MAX_TRIES ? "locked" : "wrong", left: MAX_TRIES - tries, next: { ...r, tries } };
 }
 
-/** Proof that a phone passed. The API must check it before letting someone join or host a game. */
+/** Proof that a phone passed, good for the few minutes it takes to finish signing in. */
 export async function signToken(secret: string, phone: string, now: number): Promise<string> {
-  const body = b64(enc.encode(JSON.stringify({ phone, iat: now, exp: now + 30 * 24 * HOUR })));
+  const body = b64(enc.encode(JSON.stringify({ phone, iat: now, exp: now + HOUR / 2 })));
   return `${body}.${await hmac(secret, `token:${body}`)}`;
 }
 export async function readToken(secret: string, token: string, now: number): Promise<string | null> {

@@ -111,6 +111,7 @@ export function PlayerRow({ person, sport, pos, score, action, i = 0 }: { person
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-semibold"><span className="truncate">{person.name}</span>{person.verified && <BadgeCheck size={16} className="shrink-0 text-accent" aria-label="Đã xác thực" />}</p>
         <p className="text-[14px] text-muted">{[prof.level !== undefined && LEVELS[prof.level], prof.positions.map((x) => positionOf(sport, x)?.name).filter(Boolean).join(", "), areaText].filter(Boolean).join(" · ")}</p>
+        {person.bio && <p className="mt-1 text-[15px] [overflow-wrap:anywhere]">{person.bio}</p>}
         {person.phone && (
           <a href={`tel:${person.phone}`} className="num mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
             <Phone size={13} />{formatPhone(person.phone)}

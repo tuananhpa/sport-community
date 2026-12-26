@@ -21,6 +21,11 @@ export type Me = {
   skills: Partial<Record<SportId, SportProfile>>;
   /** Shown to hosts who look for players. */
   open: boolean;
+  avatar?: string;
+  bio?: string;
+  /** Codes can go straight to this person's Telegram. */
+  telegram?: boolean;
+  hasPass?: boolean;
 };
 
 export type BookingStatus = "held" | "pending" | "confirmed" | "cancelled" | "expired" | "completed";
@@ -86,6 +91,8 @@ export type Contact = { zalo?: string; phone?: string; email?: string; facebook?
 export type Snapshot = {
   me: Me | null;
   sms: boolean;
+  /** Codes can be sent over Telegram. */
+  tg: boolean;
   venues: Venue[];
   people: Person[];
   matches: Match[];
@@ -100,7 +107,7 @@ export type Snapshot = {
 };
 
 /* The admin page */
-export type AdminUser = { id: string; phone: string; name: string; area: string; areas?: string[]; showPhone?: boolean; role: Role; verified?: "sms" | "admin"; banned: boolean; open: boolean; skills: Me["skills"]; created: number; seen: number };
+export type AdminUser = { id: string; phone: string; name: string; area: string; areas?: string[]; showPhone?: boolean; role: Role; verified?: "sms" | "admin"; banned: boolean; open: boolean; skills: Me["skills"]; avatar?: string; bio?: string; created: number; seen: number };
 export type Inbox = { id: string; kind: "contact" | "report" | "lead"; name: string; reach: string; text: string; at: number; done: boolean; thread?: string; reply?: string; replyAt?: number };
 export type AdminImage = { id: string; url: string; size: number; at: number; by: string };
 export type AdminData = { users: AdminUser[]; venues: Venue[]; matches: Match[]; bookings: Booking[]; inbox: Inbox[]; images: AdminImage[]; contact: Contact };

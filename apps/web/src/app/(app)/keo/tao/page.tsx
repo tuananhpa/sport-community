@@ -1,7 +1,7 @@
 "use client";
 import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { LEVELS, SPORTS, venueBySlug, type SportId, type Venue } from "@/lib/data";
 import { addDays, formatDay, todayISO } from "@/lib/date";
 import { formatVND } from "@/lib/money";
@@ -11,6 +11,7 @@ import { findVenues } from "@/lib/venue";
 import { published, useMyId, useStore } from "@/lib/store";
 import { RequireLogin, matchHref } from "@/components/app/common";
 import { PositionCourt, RequireVerified } from "@/components/app/players";
+import { profileFirst } from "@/components/app/Flow";
 import { BackLink, Segmented, btn, card, cx, field, useToast } from "@/components/ui";
 
 /** Type a name or a district, then tap a venue. Nothing is chosen until the person chooses. */
@@ -80,6 +81,7 @@ function CreateMatch() {
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
+  useEffect(() => { profileFirst(); }, []);
   const chosen: SportId = (where === "booking" ? venueBySlug(sel?.venueSlug ?? "", custom)?.sport : where === "venue" ? venueBySlug(venueSlug, custom)?.sport : sport) ?? sport;
   // Kept per sport, so changing the court does not carry a striker into badminton.
   const [need, setNeed] = useState<Partial<Record<SportId, Record<string, number>>>>(askSport && askPos && positionOf(askSport, askPos) ? { [askSport]: { [askPos]: 1 } } : {});

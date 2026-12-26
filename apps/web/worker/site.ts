@@ -56,10 +56,13 @@ const photo = (x: unknown) => {
 };
 const photos = (x: unknown, max: number) => (Array.isArray(x) ? x.map(photo).filter((p): p is string => !!p).slice(0, max) : []);
 
-type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string };
+/** `tg`: the Telegram chat that proved this number and gets its codes. */
+type UserData = { skills?: Me["skills"]; areas?: string[]; showPhone?: boolean; recoveryHash?: string; avatar?: string; bio?: string; tg?: string };
+/** Profile photos carry a mark of their owner, so nobody can use, or have deleted, a photo that is not theirs. */
+export const avatarMark = async (user: string) => (await sha(`avatar:${user}`)).slice(0, 16);
 type User = { id: string; phone: string; salt: string; hash: string; name: string; area: string; role: Role; verified: "sms" | "admin" | null; banned: number; open: number; data: string; created: number; seen: number };
 type Op = Record<string, unknown> & { op: string };
-export type Call = Op & { token?: string; sms?: boolean; look?: string; thread?: string; rev?: number; as?: string; venueTag?: string };
+export type Call = Op & { token?: string; sms?: boolean; tg?: boolean; look?: string; thread?: string; rev?: number; as?: string; venueTag?: string };
 
 /** Shops that sell gear and have no court: their own photos show shelves and rackets. */
 const NOT_VENUES = ["smithson-pickleball-ha-noi-8515", "bissport-phu-nhuan-pickleball-cau-long-bong-ban-hcm-7436", "hung-anh-bong-ban-ha-noi-1998", "bong-ban-duy-hung-ha-noi-2852"];
@@ -88,6 +91,7 @@ export class SiteDb {
       "inbox(id TEXT PRIMARY KEY, kind TEXT, name TEXT, reach TEXT, text TEXT, at INT, done INT)",
       "support_msgs(id TEXT PRIMARY KEY, thread TEXT, user TEXT, name TEXT, reach TEXT, sender TEXT, text TEXT, at INT)",
       "rsvp_log(match_id TEXT, user_id TEXT, day TEXT, count INT, PRIMARY KEY(match_id, user_id, day))",
+      "tg_wait(nonce TEXT PRIMARY KEY, phone TEXT, chat TEXT, proved INT, exp INT)",
       "images(id TEXT PRIMARY KEY, mime TEXT, bytes BLOB, size INT, uploader TEXT, at INT)",
       "settings(k TEXT PRIMARY KEY, v TEXT)",
     ]) this.sql.exec(`CREATE TABLE IF NOT EXISTS ${t}`);
@@ -261,6 +265,64 @@ export class SiteDb {
   private cleanRecovery(raw: unknown) {
     return String(raw ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
+  /** A new password always comes with a new recovery code. */
+  private async setPass(id: string, pass: string) {
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await hashPass(pass, salt);
+    const code = this.genRecoveryCode();
+    const recoveryHash = await sha(`${salt}:${this.cleanRecovery(code)}`);
+    this.sql.exec("UPDATE users SET salt=?, hash=?, data=? WHERE id=?", salt, hash, JSON.stringify({ ...this.userData(this.user(id)!), recoveryHash }), id);
+    return code;
+  }
+
+  /* ── Telegram: which chat may prove which number ── */
+  /** The chat to send a code to, or a one-time word that ties the page someone is on to the chat they open next. */
+  tgStart(phone: string, fresh: boolean): { chat?: string; nonce?: string } {
+    this.sql.exec("DELETE FROM tg_wait WHERE exp<?", this.now());
+    const u = this.one<User>("SELECT * FROM users WHERE phone=?", phone);
+    const chat = u && this.userData(u).tg;
+    if (chat && !fresh) return { chat };
+    const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+    this.sql.exec("INSERT INTO tg_wait VALUES(?,?,'',0,?)", nonce, phone, this.now() + 10 * MIN);
+    return { nonce };
+  }
+  tgOpen(nonce: string, chat: string) {
+    if (!this.one("SELECT 1 x FROM tg_wait WHERE nonce=? AND exp>? AND (chat='' OR chat=?)", nonce, this.now(), chat)) return false;
+    this.sql.exec("DELETE FROM tg_wait WHERE chat=? AND nonce<>?", chat, nonce);
+    this.sql.exec("UPDATE tg_wait SET chat=? WHERE nonce=?", chat, nonce);
+    return true;
+  }
+  /** The number Telegram gave for this chat, against the one typed on the page. */
+  tgContact(chat: string, phone: string | null): "none" | "other" | "ok" {
+    const w = this.one("SELECT nonce, phone FROM tg_wait WHERE chat=? AND exp>?", chat, this.now());
+    if (!w) return "none";
+    if (!phone || w.phone !== phone) return "other";
+    this.sql.exec("UPDATE tg_wait SET proved=1 WHERE nonce=?", w.nonce);
+    return "ok";
+  }
+  private linkTelegram(id: string, phone: string) {
+    const w = this.one("SELECT chat FROM tg_wait WHERE phone=? AND proved=1 ORDER BY exp DESC LIMIT 1", phone);
+    this.sql.exec("DELETE FROM tg_wait WHERE phone=?", phone);
+    if (!w) return;
+    // One Telegram account answers for one person.
+    for (const x of this.all<User>("SELECT * FROM users WHERE id<>? AND instr(data, ?)>0", id, `"tg":"${w.chat}"`)) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(x), tg: undefined }), x.id);
+    this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(this.user(id)!), tg: w.chat as string }), id);
+  }
+
+  /* ── profile photos ── */
+  private async avatar(x: unknown, user: string): Promise<string | undefined> {
+    if (!x) return undefined;
+    const url = photo(x);
+    const own = url && ((url.split("/").pop()!.startsWith(`me-${await avatarMark(user)}-`)) || !!this.one("SELECT 1 x FROM images WHERE id=? AND uploader=?", url.slice("/api/img/".length), user));
+    if (!own) throw new Fail("Ảnh này không dùng được. Chọn ảnh khác nhé.");
+    return url;
+  }
+  /** Ours is deleted here; one in the photo store is handed back for the Worker to delete. */
+  private dropAvatar(url: string) {
+    this.sql.exec("DELETE FROM images WHERE id=?", url.slice("/api/img/".length));
+    return url;
+  }
+
   private async addUser(o: { phone: string; name: string; pass?: string; verified?: "sms" | "admin"; role?: Role; area?: string; recoveryCode?: string }) {
     const id = uid("u");
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -284,11 +346,14 @@ export class SiteDb {
   private showPhoneOf(u: User) { return !!this.userData(u).showPhone; }
   private person(u: User, full: boolean): Person {
     const areas = this.areasOf(u);
+    const { avatar, bio } = this.userData(u);
     return {
       id: u.id,
       name: u.name,
       hue: hue(u.id),
       verified: !!u.verified,
+      ...(avatar ? { avatar } : {}),
+      ...(full && bio ? { bio } : {}),
       ...(full ? { area: areas[0] ?? u.area, areas, ...(this.showPhoneOf(u) ? { phone: u.phone } : {}), skills: this.skillsOf(u) } : { skills: {} }),
     };
   }
@@ -297,7 +362,7 @@ export class SiteDb {
     return Date.UTC(y, mo - 1, d, 0, m.start) - 7 * 3_600_000;
   }
 
-  snapshot(u: User | null, sms: boolean, look?: string, thread?: string): Snapshot {
+  snapshot(u: User | null, sms: boolean, look?: string, thread?: string, tg = false): Snapshot {
     const me = u?.id ?? "";
     const has = `%"${me || "-"}"%`;
     const matches = this.all("SELECT data FROM matches WHERE id=? OR (date>=? AND vis='public') OR (date>=? AND (host=? OR data LIKE ?)) OR (date>=? AND id IN (SELECT match_id FROM invites WHERE to_id=?)) ORDER BY date LIMIT 400", look ?? "", this.today(), this.today(-60), me || "-", has, this.today(), me)
@@ -330,8 +395,8 @@ export class SiteDb {
       ? this.all("SELECT id, sender, text, at FROM support_msgs WHERE thread=? ORDER BY at ASC LIMIT 100", supThread).map((r) => ({ id: r.id as string, sender: r.sender === "admin" ? "admin" : "user", text: r.text as string, at: r.at as number }))
       : [];
     return {
-      me: u && { id: u.id, name: u.name, phone: u.phone, role: u.role, area: this.areasOf(u)[0] ?? u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), verified: u.verified ?? undefined, mustVerify: sms && !u.verified, skills: this.skillsOf(u), open: !!u.open },
-      sms, venues, people: [...people.values()], matches, invites, chats, messages, polls, bookings,
+      me: u && { id: u.id, name: u.name, phone: u.phone, role: u.role, area: this.areasOf(u)[0] ?? u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), verified: u.verified ?? undefined, mustVerify: sms && !u.verified, skills: this.skillsOf(u), open: !!u.open, avatar: this.userData(u).avatar, bio: this.userData(u).bio, telegram: !!this.userData(u).tg, hasPass: !!u.hash },
+      sms, tg, venues, people: [...people.values()], matches, invites, chats, messages, polls, bookings,
       notices: u ? this.all("SELECT * FROM notices WHERE user=? ORDER BY at DESC", me).map((r): Notice => ({ id: r.id as string, userId: me, text: r.text as string, href: r.href as string, at: r.at as number, read: !!r.read })) : [],
       support,
       contact: this.contact(),
@@ -382,13 +447,18 @@ export class SiteDb {
       const old = this.one<User>("SELECT * FROM users WHERE phone=?", phone);
       if (old?.banned) throw new Fail("Tài khoản này đang bị khóa. Liên hệ admin để được hỗ trợ.", "banned", 403);
       if (!old && !c.name) return { needName: true };
+      const pass = c.pass === undefined ? null : this.pass(c.pass);
       const id = old?.id ?? (await this.addUser({ phone, name: this.name(c.name), verified: "sms" }));
       if (old && old.verified !== "sms") {
-        // Whoever opened this account without proving the number loses it to the person who holds the phone.
+        // Whoever opened this account without proving the number loses it to the person who holds the phone: password, recovery code and all.
         this.sql.exec("DELETE FROM sessions WHERE user=?", old.id);
-        this.sql.exec("UPDATE users SET verified='sms', hash='' WHERE id=?", old.id);
+        this.sql.exec("UPDATE users SET verified='sms', hash='', data=? WHERE id=?", JSON.stringify({ ...this.userData(old), recoveryHash: undefined }), old.id);
       }
-      return { token: await this.open(id) };
+      this.linkTelegram(id, phone);
+      if (!pass) return { token: await this.open(id) };
+      const recoveryCode = await this.setPass(id, pass);
+      this.sql.exec("DELETE FROM sessions WHERE user=?", id);
+      return { token: await this.open(id), recoveryCode };
     }
     if (c.op === "logout") {
       if (c.token) this.sql.exec("DELETE FROM sessions WHERE token=?", await sha(c.token));
@@ -426,8 +496,11 @@ export class SiteDb {
             ? [str(c.area, 60) || u.area]
             : this.areasOf(u);
         const primaryArea = nextAreas[0] ?? u.area;
+        const avatar = c.avatar === undefined ? prev.avatar : await this.avatar(c.avatar, u.id);
         const nextData: UserData = {
           ...prev,
+          avatar,
+          bio: c.bio === undefined ? prev.bio : str(c.bio, 160).replace(/[<>]/g, "").replace(/\s+/g, " ") || undefined,
           areas: nextAreas,
           showPhone: c.showPhone === undefined ? !!prev.showPhone : !!c.showPhone,
         };
@@ -440,6 +513,14 @@ export class SiteDb {
           JSON.stringify(nextData),
           u.id,
         );
+        return prev.avatar && prev.avatar !== avatar ? { gone: this.dropAvatar(prev.avatar) } : {};
+      }
+      // The Worker has checked the code: this number, the same or a new one, belongs to whoever is signed in.
+      case "phone-linked": {
+        const phone = this.phone(c.phone);
+        if (this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, u.id)) throw new Fail("Số này thuộc tài khoản khác.", "taken", 409);
+        this.sql.exec("UPDATE users SET phone=?, verified='sms' WHERE id=?", phone, u.id);
+        this.linkTelegram(u.id, phone);
         return {};
       }
       case "save-skills": {
@@ -460,19 +541,14 @@ export class SiteDb {
         this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify(data), u.id);
         return {};
       }
-      case "delete-me": this.dropUser(u.id); return { token: null };
+      case "delete-me": return { token: null, gone: this.dropUser(u.id) };
       case "change-password": {
         if (c.sms) throw new Fail("Tài khoản đăng nhập bằng SMS không dùng mật khẩu.");
         const curPass = String(c.currentPass ?? "").slice(0, 100);
         const newPass = this.pass(c.newPass);
-        const h = await hashPass(curPass, u.salt || "none");
-        if (!u.hash || h !== u.hash) throw new Fail("Mật khẩu hiện tại chưa đúng.", "login", 401);
-        const newSalt = hex(crypto.getRandomValues(new Uint8Array(16)));
-        const newHash = await hashPass(newPass, newSalt);
-        const data = this.userData(u);
-        const nextCode = this.genRecoveryCode();
-        const nextData: UserData = { ...data, recoveryHash: await sha(`${newSalt}:${this.cleanRecovery(nextCode)}`) };
-        this.sql.exec("UPDATE users SET salt=?, hash=?, data=? WHERE id=?", newSalt, newHash, JSON.stringify(nextData), u.id);
+        // Someone who came in with a code has no password yet, so there is none to ask for.
+        if (u.hash && (await hashPass(curPass, u.salt || "none")) !== u.hash) throw new Fail("Mật khẩu hiện tại chưa đúng.", "login", 401);
+        const nextCode = await this.setPass(u.id, newPass);
         // Whoever else is signed in to this account has to know the new password.
         this.sql.exec("DELETE FROM sessions WHERE user=? AND token<>?", u.id, await sha(c.token ?? ""));
         return { recoveryCode: nextCode };
@@ -870,7 +946,7 @@ export class SiteDb {
     this.sql.exec("DELETE FROM venues WHERE owner=? AND status='pending_review'", u.id);
     for (const v of this.all("SELECT * FROM venues WHERE owner=?", u.id).map((r) => this.toVenue(r))) this.putVenue({ ...v, phone: normalizePhone(v.phone) === u.phone ? "" : v.phone, zalo: normalizePhone(v.zalo ?? "") === u.phone ? undefined : v.zalo });
   }
-  private dropUser(id: string) {
+  private dropUser(id: string): string | undefined {
     for (const r of this.all("SELECT data FROM matches WHERE date>=? AND data LIKE ?", this.today(), `%"${id}"%`)) {
       const m = JSON.parse(r.data as string) as Match;
       const u = this.user(id);
@@ -887,13 +963,15 @@ export class SiteDb {
     this.sql.exec("DELETE FROM sessions WHERE user=?", id);
     // What they wrote to the admin carries their name and number, so it goes too. Reports about them stay, without either.
     const gone = this.user(id);
-    if (gone) this.forget(gone);
+    if (gone) { this.forget(gone); this.sql.exec("DELETE FROM tg_wait WHERE phone=?", gone.phone); }
     this.sql.exec("DELETE FROM inbox WHERE id IN (SELECT substr(k, 14) FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?)", id);
     this.sql.exec("DELETE FROM settings WHERE k LIKE 'inbox_thread:%' AND v=?", id);
     this.sql.exec("DELETE FROM support_msgs WHERE thread=? OR user=?", id, id);
     this.sql.exec("DELETE FROM rsvp_log WHERE user_id=?", id);
     this.sql.exec("UPDATE venues SET owner='' WHERE owner=?", id);
     this.sql.exec("DELETE FROM users WHERE id=?", id);
+    const face = gone && this.userData(gone).avatar;
+    return face ? this.dropAvatar(face) : undefined;
   }
 
   /* ── photos ── */
@@ -908,7 +986,7 @@ export class SiteDb {
   /* ── the admin ── */
   admin(): AdminData {
     return {
-      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
+      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), avatar: this.userData(u).avatar, bio: this.userData(u).bio, role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
       venues: this.all("SELECT * FROM venues ORDER BY status='pending_review' DESC, at DESC").map((r) => this.toVenue(r)),
       matches: this.all("SELECT data FROM matches ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Match),
       bookings: this.all("SELECT data FROM bookings ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Booking),
@@ -946,10 +1024,19 @@ export class SiteDb {
         if (this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, id)) throw new Fail("Số này thuộc tài khoản khác.");
         const hash = d.pass ? await hashPass(this.pass(d.pass), u.salt) : u.hash;
         this.sql.exec("UPDATE users SET phone=?, name=?, area=?, role=?, verified=?, banned=?, open=?, hash=? WHERE id=?", phone, this.name(d.name ?? u.name), str(d.area ?? u.area, 60), role, verified ?? null, d.banned ? 1 : 0, d.open ? 1 : 0, hash, id);
+        // The chat proved the old number, not the new one.
+        if (phone !== u.phone) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(u), tg: undefined }), id);
         if (d.banned || d.pass) this.sql.exec("DELETE FROM sessions WHERE user=?", id);
         return { id };
       }
-      case "del-user": this.dropUser(id); return {};
+      case "del-user": return { gone: this.dropUser(id) };
+      case "drop-avatar": {
+        const u = this.user(id);
+        const { avatar, ...rest } = u ? this.userData(u) : {};
+        if (!u || !avatar) return {};
+        this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify(rest), id);
+        return { gone: this.dropAvatar(avatar) };
+      }
       case "drop-user-skills": {
         // Only the profile goes: areas and the recovery code live in the same column.
         const u = this.user(id);
@@ -1059,6 +1146,10 @@ export class Site {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/who") return json({ id: (await this.db.who(req.headers.get("x-session") ?? undefined))?.id });
+      if (url.pathname === "/tg") {
+        const t = (await req.json()) as { op: "start" | "open" | "contact"; phone: string; chat: string; nonce: string; fresh?: boolean };
+        return json(t.op === "start" ? this.db.tgStart(t.phone, !!t.fresh) : { result: t.op === "open" ? this.db.tgOpen(t.nonce, t.chat) : this.db.tgContact(t.chat, t.phone) });
+      }
       if (url.pathname === "/sync") return json({ ready: syncReady(this.env), ...(await this.out.flush(this.env)) });
       if (url.pathname === "/image") {
         if (req.method === "GET") {
@@ -1082,7 +1173,7 @@ export class Site {
       const u = await this.db.who(out.token === undefined ? c.token : (out.token ?? undefined));
       if (c.op === "sync" && c.rev === this.db.rev && (c.as ?? "") === (u?.id ?? "")) return json({ same: true });
       // The venue list is most of the answer and rarely changes, so a browser that already has it does not get it again.
-      const { venues, ...rest } = this.db.snapshot(u, !!c.sms, c.look, c.thread);
+      const { venues, ...rest } = this.db.snapshot(u, !!c.sms, c.look, c.thread, !!c.tg);
       const venueTag = tagOf(JSON.stringify(venues));
       return json({ ...out, rev: this.db.rev, venueTag, snap: c.venueTag === venueTag ? rest : { ...rest, venues } });
     } catch (e) {

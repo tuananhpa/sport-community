@@ -40,21 +40,23 @@ export const card = "bg-surface rounded-card border border-line";
 /** A name for an id: you, someone the server sent along, or one of the made-up players on the intro pages. */
 export function personOf(id: string, meName?: string) {
   const s = useStore.getState();
-  if (id && id === s.me?.id) return { id, name: meName ?? s.me.name, hue: 160 };
-  return s.people.find((p) => p.id === id) ?? PEOPLE.find((p) => p.id === id) ?? { id, name: "Người chơi", hue: 200 };
+  if (id && id === s.me?.id) return { id, name: meName ?? s.me.name, hue: 160, avatar: s.me.avatar };
+  const p: { id: string; name: string; hue: number; avatar?: string } = s.people.find((p) => p.id === id) ?? PEOPLE.find((p) => p.id === id) ?? { id, name: "Người chơi", hue: 200 };
+  return p;
 }
 
 export function Avatar({ id, size = 32, ring }: { id: string; size?: number; ring?: boolean }) {
   useStore((s) => s.people); // names can arrive after the first paint
+  useStore((s) => s.me?.avatar);
   const p = personOf(id);
   const initials = p.name.split(" ").slice(-2).map((w) => w[0]).join("");
   return (
     <span
       title={p.name}
-      className={cx("inline-grid place-items-center rounded-full font-medium shrink-0 select-none", ring && "ring-2 ring-surface")}
+      className={cx("inline-grid place-items-center overflow-hidden rounded-full font-medium shrink-0 select-none", ring && "ring-2 ring-surface")}
       style={{ width: size, height: size, fontSize: Math.max(11, size * 0.38), background: `hsl(${p.hue} 70% 90%)`, color: `hsl(${p.hue} 60% 24%)` }}
     >
-      {initials}
+      {p.avatar ? <img src={p.avatar.replace("/api/img/c/", "/api/img/a/")} alt="" width={size} height={size} loading="lazy" className="size-full object-cover" /> : initials}
     </span>
   );
 }
@@ -77,7 +79,7 @@ export function SportPicker<T extends SportId | "all">({ value, onChange, all, d
       {rows.map((s) => {
         const on = value === s.id;
         return (
-          <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id as T)} className={cx("-mb-px flex shrink-0 flex-col items-start gap-1.5 whitespace-nowrap border-b-[3px] pb-2.5 pt-1 text-[15px] transition-colors", on ? "border-ink font-semibold" : "border-transparent text-muted hover:text-ink")}>
+          <button key={s.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id as T)} className={cx("-mb-px flex shrink-0 flex-col items-center gap-1.5 whitespace-nowrap border-b-[3px] pb-2.5 pt-1 text-[15px] transition-colors", on ? "border-ink font-semibold" : "border-transparent text-muted hover:text-ink")}>
             {s.id === "all"
               ? <span aria-hidden="true" className="grid h-7 w-12 grid-cols-3 gap-px">{SPORTS.slice(0, 6).map((x) => <CourtArt key={x.id} sport={x.id} />)}</span>
               : <CourtArt sport={s.id} className="h-7 w-12" />}

@@ -3,11 +3,12 @@ import Script from "next/script";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Check, Copy, KeyRound } from "lucide-react";
-import { extractSportParam } from "@/lib/flow";
+import { Check, Copy, KeyRound, Send } from "lucide-react";
+import { profileHref } from "@/lib/flow";
 import { sendCode, verifyCode } from "@/lib/otp";
 import { carrierOf, formatPhone, looksFake, maskPhone, normalizePhone } from "@/lib/phone";
 import { useStore } from "@/lib/store";
+import { CodeBoxes, TelegramCode } from "@/components/app/TelegramCode";
 import { ScreenSkeleton, Segmented, btn, card, cx, field, useHydrated } from "@/components/ui";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -19,16 +20,6 @@ function useNext() {
   const raw = useSearchParams().get("next") ?? "";
   return /^\/(?![/\\])/.test(raw) ? raw : "";
 }
-const PROFILE = "/tu-danh-gia/";
-function profileHref(next: string) {
-  const qs = new URLSearchParams();
-  const mon = extractSportParam(next);
-  if (mon) qs.set("mon", mon);
-  if (next) qs.set("next", next);
-  const q = qs.toString();
-  return q ? `${PROFILE}?${q}` : PROFILE;
-}
-
 /** Where the form is. Signing in fills `me` at once, so the page must hold the form until the code has been read. */
 type Stage = "form" | "sending" | "code";
 
@@ -46,6 +37,10 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const tg = useStore((s) => s.tg);
+  /** Signing in, or setting a new password, with a code from Telegram instead of what is on this form. */
+  const [byTg, setByTg] = useState<"in" | "reset" | null>(null);
+  const [proof, setProof] = useState("");
   const [issued, setIssued] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const clean = normalizePhone(phone);
@@ -78,6 +73,45 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
     }
     finishRoute();
   };
+
+  const enter = async (p: string, more: { name?: string; pass?: string } = {}): Promise<string | void> => {
+    onStage("sending");
+    const r = await act("login-sms", { proof: p, ...more }, true);
+    if (!r.ok) { onStage("form"); return r.error; }
+    if (r.needName) { onStage("form"); setByTg("in"); return void setProof(p); }
+    if (r.recoveryCode) { setIssued(r.recoveryCode); return onStage("code"); }
+    finishRoute();
+  };
+  if (byTg && !issued) {
+    const asks = proof ? (byTg === "reset" ? "pass" : "name") : null;
+    return (
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+          <p className="text-[16px] font-semibold">{byTg === "reset" ? "Đặt lại mật khẩu bằng Telegram" : "Đăng nhập bằng Telegram"}</p>
+          <button type="button" onClick={() => { setByTg(null); setProof(""); setErr(""); }} className="shrink-0 text-[14px] font-medium text-accent hover:underline">Dùng mật khẩu</button>
+        </div>
+        {!asks ? <TelegramCode phone={phone} onProof={async (p) => { if (byTg === "reset") return setProof(p); return enter(p); }} /> : (
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            if (asks === "name" && name.trim().length < 2) return setErr("Nhập tên mọi người gọi bạn.");
+            if (asks === "pass" && pass.length < 8) return setErr("Mật khẩu cần từ 8 ký tự.");
+            setErr("");
+            setBusy(true);
+            const wrong = await enter(proof, asks === "name" ? { name: name.trim() } : { pass });
+            setBusy(false);
+            if (wrong) setErr(wrong);
+          }}>
+            <label htmlFor="tg-more" className="mb-1.5 block text-[15px] font-medium">{asks === "name" ? "Tên mọi người gọi bạn" : "Mật khẩu mới, từ 8 ký tự"}</label>
+            {asks === "name"
+              ? <input id="tg-more" autoFocus autoComplete="nickname" placeholder="Ví dụ: Minh Anh" maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} className={cx(field, "h-12")} />
+              : <input id="tg-more" autoFocus type="password" autoComplete="new-password" value={pass} onChange={(e) => { setPass(e.target.value); setErr(""); }} className={cx(field, "h-12")} />}
+            {err && <p role="alert" className="mt-1.5 text-[15px] text-bad-ink">{err}</p>}
+            <button className={cx(btn.primary, "mt-4 h-12 w-full")} disabled={busy}>{busy ? "Đang xử lý…" : "Tiếp tục"}</button>
+          </form>
+        )}
+      </div>
+    );
+  }
 
   if (issued) {
     return (
@@ -141,6 +175,11 @@ function Password({ onStage }: { onStage: (s: Stage) => void }) {
       <button className={cx(btn.primary, "h-12 w-full")} disabled={busy}>
         {busy ? "Đang xử lý…" : mode === "up" ? "Tạo tài khoản" : mode === "reset" ? "Đặt lại mật khẩu" : "Đăng nhập"}
       </button>
+      {tg && (
+        <button type="button" className={cx(btn.ghost, "h-12 w-full")} disabled={busy} onClick={() => { setErr(""); setPass(""); setByTg(mode === "reset" ? "reset" : "in"); }}>
+          <Send size={17} />{mode === "reset" ? "Đặt lại bằng Telegram" : mode === "up" ? "Tạo tài khoản bằng Telegram" : "Đăng nhập bằng Telegram"}
+        </button>
+      )}
       <p className="text-center text-[14px] text-muted">
         {mode === "in" ? (
           <button type="button" onClick={() => { setMode("reset"); setErr(""); }} className="font-medium text-accent hover:underline">
@@ -228,15 +267,7 @@ function Sms() {
           {step === "otp" && clean && (
             <form onSubmit={(e) => { e.preventDefault(); if (otp.length === 6) check(otp); }}>
               <label htmlFor="otp" className="mb-1.5 block text-[15px] font-medium">Mã 6 số gửi tới {maskPhone(clean)}</label>
-              <div className="relative">
-                {/* One real input under six drawn boxes, so paste, autofill and screen readers behave. */}
-                <input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} disabled={locked} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setOtp(v); if (v) setErr(""); if (v.length === 6) check(v); }} className="peer absolute inset-0 z-10 h-full w-full cursor-text opacity-0" aria-describedby="otp-note" aria-invalid={!!err} />
-                <div aria-hidden="true" className="group grid grid-cols-6 gap-2">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <span key={i} className={cx("num grid h-14 place-items-center rounded-ctl border-2 font-display text-[24px] font-extrabold transition-colors", err ? "border-bad-ink/50" : i === otp.length ? "border-ink" : otp[i] ? "border-control" : "border-line", locked && "opacity-50")}>{otp[i]}</span>
-                  ))}
-                </div>
-              </div>
+              <CodeBoxes id="otp" value={otp} onChange={(v) => { setOtp(v); if (v) setErr(""); if (v.length === 6) check(v); }} bad={!!err} locked={locked} note="otp-note" />
               <p id="otp-note" role={err ? "alert" : undefined} className={cx("mt-2 min-h-[21px] text-[14px]", err ? "text-bad-ink" : "text-muted")}>{err || (busy ? "Đang kiểm tra…" : "Mã hết hạn sau 5 phút. Đừng đọc mã cho ai.")}</p>
               <div className="mt-4 flex justify-between text-[15px]">
                 <button type="button" className="text-muted hover:text-ink" onClick={() => { setStep("phone"); setOtp(""); setErr(""); }}>Đổi số</button>
