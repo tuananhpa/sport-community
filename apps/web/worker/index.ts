@@ -16,7 +16,7 @@ import { PHOTO, parseSearch, photoUri, searchPlaces } from "./places";
 import { MAX_IMAGE, Site, avatarMark } from "./site";
 import { cloudinaryReady, insideUrl, photoFrom, removePhoto, uploadToCloudinary } from "./cloudinary";
 import { askNumber, botName, hookKey, otpKey, sendByNumber, sendTgCode, sharePage, tell, tgReady, type TgUpdate } from "./telegram";
-import { cleanEmail, mail, mailKey, mailReady, newsOf, sendMailCode, telegram, type NotifyEnv } from "./notify";
+import { cleanEmail, mailCeiling, mail, mailKey, mailReady, newsOf, sendMailCode, telegram, type NotifyEnv } from "./notify";
 import { googlePerson } from "./google";
 import type { SyncEnv } from "./sync";
 
@@ -401,8 +401,8 @@ async function mailCodes(req: Request, env: Env, url: URL): Promise<Response> {
     if (!byIp.ok) return json({ error: "too_many", ...((await byIp.json()) as object) }, 429);
     const byBox = await gate(env, box, { op: "request" });
     if (!byBox.ok) return json({ error: "too_many", ...((await byBox.json()) as object) }, 429);
-    // Resend counts every email, so an hour has a ceiling for the whole site.
-    if (!(await gate(env, "mail:all", { op: "request", max: 80, cooldown: 0 })).ok) return json({ error: "busy" }, 503);
+    // Whoever sends the email counts every one, so an hour has a ceiling for the whole site.
+    if (!(await gate(env, "mail:all", { op: "request", max: mailCeiling(env), cooldown: 0 })).ok) return json({ error: "busy" }, 503);
     const code = newCode();
     await gate(env, box, { op: "arm", hash: await hmac(key, `${email}:${code}`) });
     return (await sendMailCode(env, email, code)) ? json({ sent: true }) : json({ error: "mail" }, 502);
