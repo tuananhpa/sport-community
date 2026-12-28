@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
+  // One worker per core starves a laptop with other things open: pages then time out at 60 seconds each.
+  experimental: { cpus: 4 },
   turbopack: {
     rules: {
       "*.css": {

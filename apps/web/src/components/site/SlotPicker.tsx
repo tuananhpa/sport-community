@@ -6,7 +6,7 @@ import { VENUES } from "@/lib/data";
 import { addDays, formatDay, fromISO, todayISO, weekdayShort } from "@/lib/date";
 import { dayTypeOf, minToHHMM, rangePrice } from "@/lib/pricing";
 import { formatVND } from "@/lib/money";
-import { cx, useHydrated } from "@/components/ui";
+import { Slide, cx, useHydrated } from "@/components/ui";
 
 // The first venue with prices. Without one there is nothing to demonstrate.
 const VENUE = VENUES.find((v) => v.rules.length) ?? VENUES[0];
@@ -102,7 +102,8 @@ export function SlotPicker() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Thời lượng" className="flex rounded-ctl bg-raised p-1">
+        <div role="radiogroup" aria-label="Thời lượng" className="relative isolate flex rounded-ctl bg-raised p-1">
+          <Slide on={String(slots)} className="-z-10 rounded-ctl bg-white shadow-[0_1px_2px_rgba(16,35,26,.12)]" />
           {LENGTHS.map((l) => (
             <button key={l.slots} role="radio" aria-checked={slots === l.slots} onClick={() => setSlots(l.slots)} className={cx("h-9 rounded-ctl px-3 text-[14px] font-medium transition", slots === l.slots ? "bg-white text-ink shadow-[0_1px_2px_rgba(16,35,26,.12)]" : "text-muted hover:text-ink")}>
               {l.label}
@@ -123,7 +124,7 @@ export function SlotPicker() {
             <p className="text-[15px] font-medium text-bad-ink">Khung này vướng giờ đã đặt, chọn ô khác.</p>
           )}
         </div>
-        <Link href={`/san/${VENUE.slug}/`} className="inline-flex h-12 shrink-0 items-center justify-center rounded-ctl bg-ink px-5 font-medium text-white transition hover:bg-night-2 active:scale-[.97]">
+        <Link href={`/san/${VENUE.slug}/`} className="inline-flex h-12 shrink-0 items-center justify-center rounded-ctl bg-ink px-5 font-medium text-white transition hover:bg-night-2">
           Giữ sân
         </Link>
       </div>

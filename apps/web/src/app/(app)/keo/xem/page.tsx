@@ -150,7 +150,7 @@ function MatchView() {
         <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card bg-night p-4 text-white sm:p-5" aria-label="Lời mời">
           <p className="text-[17px]"><b className="font-semibold">{personOf(invite.fromId).name}</b> mời bạn{invite.pos ? ` chơi ${positionOf(m.sport, invite.pos)?.name.toLowerCase()}` : " vào kèo này"}.</p>
           <div className="flex gap-2">
-            <button onClick={async () => { if (!(await profileFirst())) return; const r = await act("answer", { id: invite.id, yes: true }); if (r.ok) toast(r.status === "waitlist" ? "Kèo vừa đủ, bạn đang ở hàng chờ" : "Đã tham gia kèo"); }} className="h-11 rounded-ctl bg-bib px-5 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450] active:scale-[.98]">Tham gia</button>
+            <button onClick={async () => { if (!(await profileFirst())) return; const r = await act("answer", { id: invite.id, yes: true }); if (r.ok) toast(r.status === "waitlist" ? "Kèo vừa đủ, bạn đang ở hàng chờ" : "Đã tham gia kèo"); }} className="h-11 rounded-ctl bg-bib px-5 font-semibold text-[#2a0d00] transition hover:bg-[#ff8450]">Tham gia</button>
             <button onClick={async () => { if ((await act("answer", { id: invite.id, yes: false })).ok) toast("Đã từ chối lời mời"); }} className="h-11 rounded-ctl border border-white/40 px-4 font-medium transition hover:bg-white/10">Từ chối</button>
           </div>
         </section>
@@ -166,7 +166,7 @@ function MatchView() {
               {!host && mine?.status !== "going" && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {gaps.map((g) => (
-                    <button key={g.pos} onClick={() => answer("going", g.pos)} className={cx("inline-flex h-11 items-center gap-2 rounded-ctl px-4 font-medium transition active:scale-[.97]", fit?.pos === g.pos ? "bg-bib text-[#2a0d00] hover:bg-[#ff8450]" : "bg-surface hover:bg-raised")}>
+                    <button key={g.pos} onClick={() => answer("going", g.pos)} className={cx("inline-flex h-11 items-center gap-2 rounded-ctl px-4 font-medium transition", fit?.pos === g.pos ? "bg-bib text-[#2a0d00] hover:bg-[#ff8450]" : "bg-surface hover:bg-raised")}>
                       Vào vị trí {positionOf(m.sport, g.pos)!.name.toLowerCase()}
                     </button>
                   ))}
@@ -214,7 +214,7 @@ function MatchView() {
                 <button
                   type="button"
                   onClick={() => answer("going", fit?.pos)}
-                  className="h-12 w-full rounded-ctl bg-accent font-semibold text-white transition hover:bg-[#175e44] active:scale-[.98]"
+                  className="h-12 w-full rounded-ctl bg-accent font-semibold text-white transition hover:bg-[#175e44]"
                 >
                   {going.length >= m.max ? "Vào hàng chờ" : "Tham gia"}
                 </button>

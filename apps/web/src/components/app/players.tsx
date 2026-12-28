@@ -35,7 +35,7 @@ export function PositionCourt({ sport, active, onPick, count, label, className }
             style={spot(sport, p.x, p.y)}
             className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 p-1 outline-none"
           >
-            <span className={cx("grid size-10 place-items-center rounded-full text-[13px] font-bold ring-2 transition duration-200 group-active:scale-90 group-focus-visible:ring-4 sm:size-12", on ? "bg-bib text-[#2a0d00] ring-white" : "bg-night/70 text-white ring-white/70 group-hover:bg-night")}>
+            <span className={cx("grid size-10 place-items-center rounded-full text-[13px] font-bold ring-2 transition duration-200 group-focus-visible:ring-4 sm:size-12", on ? "bg-bib text-[#2a0d00] ring-white" : "bg-night/70 text-white ring-white/70 group-hover:bg-night")}>
               {n > 0 ? n : on ? <Check size={18} strokeWidth={3} /> : <Plus size={18} strokeWidth={2.4} />}
             </span>
             <span className="whitespace-nowrap rounded-[6px] bg-night/80 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white sm:text-[12px]">{p.name}</span>
@@ -55,7 +55,7 @@ export function StrengthPicker({ sport, pos, value, onChange, dark }: { sport: S
     const on = value.includes(id);
     return (
       <button type="button" aria-pressed={on} disabled={!on && full} onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}
-        className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-[15px] font-medium transition active:scale-[.97] disabled:opacity-40", on ? "border-bib bg-bib text-[#2a0d00]" : dark ? "border-white/35 text-white hover:border-white" : "border-control bg-surface hover:border-ink")}>
+        className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-[15px] font-medium transition disabled:opacity-40", on ? "border-bib bg-bib text-[#2a0d00]" : dark ? "border-white/35 text-white hover:border-white" : "border-control bg-surface hover:border-ink")}>
         {on && <Check size={16} strokeWidth={2.6} />}{name}
       </button>
     );
@@ -141,7 +141,7 @@ export function RequireVerified({ children, what }: { children: React.ReactNode;
 }
 
 export const InviteButton = ({ state, onClick }: { state: "free" | "sent" | "in" | "no"; onClick: () => void }) => (
-  <button type="button" disabled={state !== "free"} onClick={onClick} className={cx("inline-flex h-10 shrink-0 items-center gap-1 rounded-ctl px-3 text-[14px] font-medium transition active:scale-95", state === "free" ? "bg-ink text-white hover:bg-night-2" : "bg-raised text-muted")}>
+  <button type="button" disabled={state !== "free"} onClick={onClick} className={cx("inline-flex h-10 shrink-0 items-center gap-1 rounded-ctl px-3 text-[14px] font-medium transition", state === "free" ? "bg-ink text-white hover:bg-night-2" : "bg-raised text-muted")}>
     {state === "free" ? <><Plus size={15} />Mời</> : { sent: "Đã mời", in: "Đã vào", no: "Bận" }[state]}
   </button>
 );

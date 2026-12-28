@@ -71,7 +71,7 @@ export function ChatBot({ inApp }: { inApp?: boolean }) {
   return (
     <div data-ui className="font-sans text-ink">
       {!open && !inApp && (
-        <button type="button" onClick={() => setOpen(true)} className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex h-10 sm:h-11 items-center gap-1.5 rounded-full bg-ink px-3.5 sm:px-4 text-[13px] sm:text-[14px] font-medium text-white shadow-[0_10px_28px_rgba(6,20,15,.35)] ring-1 ring-white/20 transition hover:bg-night-2 active:scale-[.97]">
+        <button type="button" onClick={() => setOpen(true)} className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 flex h-10 sm:h-11 items-center gap-1.5 rounded-full bg-ink px-3.5 sm:px-4 text-[13px] sm:text-[14px] font-medium text-white shadow-[0_10px_28px_rgba(6,20,15,.35)] ring-1 ring-white/20 transition hover:bg-night-2">
           <MessageCircleQuestion size={17} /><span className={cx(/^\/(privacy|terms)/.test(path) && "max-sm:sr-only")}>Hỏi đáp</span>
           {unread && <span className="size-2 rounded-full bg-bib" aria-label="Có câu trả lời mới" />}
         </button>

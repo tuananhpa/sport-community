@@ -9,7 +9,7 @@ import { ProfileAsk } from "@/components/app/Flow";
 import { SafetyMonitor } from "@/components/app/SafetyMonitor";
 import { SAFETY_ALERT } from "@/lib/safety";
 import { ChatBot, ChatButton } from "@/components/ChatBot";
-import { Avatar, Mark, Toaster, cx } from "@/components/ui";
+import { Avatar, Mark, Slide, Toaster, cx } from "@/components/ui";
 
 const PLAYER = [
   { href: "/san/", label: "Tìm sân", icon: MapPin },
@@ -153,11 +153,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
 
       <nav aria-label="Điều hướng chính" className={cx("lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t backdrop-blur-md pb-[env(safe-area-inset-bottom)]", admin ? "bg-night/95 border-white/10" : "bg-surface/95 border-line")}>
+        <Slide on={path} className="grid justify-center"><span className={cx("h-[3px] w-8 rounded-b-full", admin ? "bg-bib" : "bg-accent")} /></Slide>
         {mobile.map(({ href, label, icon: Icon, ...rest }) => {
           const on = isOn(href);
           return (
-            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx("relative flex flex-col items-center justify-center gap-0.5 h-16 text-[12px] transition active:scale-95", admin ? (on ? "text-white font-semibold" : "text-[#8fa89a]") : on ? "text-ink font-semibold" : "text-faint")}>
-              {on && <span aria-hidden="true" className={cx("absolute top-0 h-[3px] w-8 rounded-b-full", admin ? "bg-bib" : "bg-accent")} />}
+            <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cx("tap relative flex flex-col items-center justify-center gap-0.5 h-16 text-[12px]", admin ? (on ? "text-white font-semibold" : "text-[#8fa89a]") : on ? "text-ink font-semibold" : "text-faint")}>
+              {on && <span aria-hidden="true" className={cx("slide-own absolute top-0 h-[3px] w-8 rounded-b-full", admin ? "bg-bib" : "bg-accent")} />}
               <span className="relative">
                 <Icon size={21} strokeWidth={on ? 2.1 : 1.6} />
                 {href === "/nhom/" && unreadChats > 0 && (

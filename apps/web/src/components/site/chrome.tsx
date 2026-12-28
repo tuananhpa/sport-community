@@ -17,7 +17,7 @@ export function Reveal({ children, className, as: C = "div" }: { children: React
 }
 
 export const siteBtn =
-  "inline-flex items-center justify-center h-12 px-6 rounded-ctl font-medium transition-[background,transform] duration-200 active:scale-[.97]";
+  "inline-flex items-center justify-center h-12 px-6 rounded-ctl font-medium transition-[background,transform] duration-200";
 
 /** One button: sign in, or go to where a signed-in person needs to be. */
 function AccountButton({ light }: { light?: boolean }) {

@@ -6,7 +6,7 @@ import { formatPhone } from "@/lib/phone";
 import { factsLabel, hasContact, hasPrice, hasZalo, telHref, thumb, venueHref, zaloHref } from "@/lib/venue";
 import { SportChip, cx } from "@/components/ui";
 
-export const zaloBtn = "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-4 rounded-ctl bg-[#0a5fd6] text-white font-medium transition hover:bg-[#084fb4] active:scale-[.98]";
+export const zaloBtn = "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-4 rounded-ctl bg-[#0a5fd6] text-white font-medium transition hover:bg-[#084fb4]";
 
 const quiet = "inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-ctl border border-control px-3.5 text-[15px] font-medium transition hover:bg-raised";
 

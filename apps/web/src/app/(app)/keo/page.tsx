@@ -10,7 +10,7 @@ import { bestNeed, openNeeds, positionOf } from "@/lib/skills";
 import { useStore, type Invite, type Match } from "@/lib/store";
 import { MatchCard, loginHref, matchHref, placeOf } from "@/components/app/common";
 import { profileFirst } from "@/components/app/Flow";
-import { Avatar, Empty, ScreenSkeleton, SportChip, SportPicker, Title, btn, card, cx, personOf, useHydrated, useToast } from "@/components/ui";
+import { Avatar, Empty, ScreenSkeleton, Slide, SportChip, SportPicker, Title, btn, card, cx, personOf, useHydrated, useToast } from "@/components/ui";
 
 type Tab = "mo" | "moi" | "toi";
 const upcoming = (m: Match) => !m.cancelled && (m.date > todayISO() || (m.date === todayISO() && m.start + m.duration > nowMinutes()));
@@ -66,7 +66,8 @@ function Games() {
         )}
       >Tìm kèo</Title>
 
-      {me && <div role="tablist" aria-label="Kèo" className="no-scrollbar -mx-4 mt-5 flex gap-5 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:mt-7 sm:gap-6 sm:px-0">
+      {me && <div role="tablist" aria-label="Kèo" className="no-scrollbar relative isolate -mx-4 mt-5 flex gap-5 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:mt-7 sm:gap-6 sm:px-0">
+        <Slide on={tab} className="border-b-[3px] border-bib" />
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cx("-mb-px flex h-12 shrink-0 items-center gap-2 whitespace-nowrap border-b-[3px] text-[15px] sm:text-[16px] font-medium transition-colors", tab === t.id ? "border-bib" : "border-transparent text-muted hover:text-ink")}>
             {t.label}{t.n > 0 && <span className={cx("num grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-[13px]", t.id === "moi" ? "bg-bib font-bold text-[#2a0d00]" : "bg-line/70")}>{t.n}</span>}

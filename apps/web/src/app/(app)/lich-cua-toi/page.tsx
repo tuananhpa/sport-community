@@ -13,7 +13,7 @@ import { useMyId, useStore, type Booking, type Match } from "@/lib/store";
 import { STATUS } from "@/components/app/BookingDetail";
 import { RequireLogin, matchHref, placeOf } from "@/components/app/common";
 import { directionsHref } from "@/components/app/GoogleMap";
-import { Pill, SportChip, Title, btn, card, cx, useNow } from "@/components/ui";
+import { Pill, Slide, SportChip, Title, btn, card, cx, useNow } from "@/components/ui";
 
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const START_HOUR = 5; // 05:00
@@ -248,7 +248,8 @@ function Calendar() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex rounded-ctl border border-control bg-raised p-0.5 text-[13px] font-medium" role="tablist" aria-label="Chế độ xem lịch">
+              <div className="relative isolate inline-flex rounded-ctl border border-control bg-raised p-0.5 text-[13px] font-medium" role="tablist" aria-label="Chế độ xem lịch">
+                <Slide on={view} className="-z-10 rounded-ctl bg-surface shadow-sm" />
                 <button
                   type="button"
                   role="tab"

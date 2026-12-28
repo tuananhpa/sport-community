@@ -410,7 +410,7 @@ function SportPicker({ sport, onPick, onFocus }: { sport: SportId; onPick: (id: 
             onFocus={() => onFocus(s.id)}
             onBlur={() => onFocus(null)}
             className={cx(
-              "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border pl-1.5 pr-3 text-[13px] font-semibold transition active:scale-[.97] sm:h-10 sm:pr-3.5 sm:text-[14px]",
+              "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border pl-1.5 pr-3 text-[13px] font-semibold transition sm:h-10 sm:pr-3.5 sm:text-[14px]",
               on ? "border-white bg-white text-night shadow-sm" : "border-white/15 bg-night/75 text-white backdrop-blur hover:border-white/40 hover:bg-night",
             )}
           >

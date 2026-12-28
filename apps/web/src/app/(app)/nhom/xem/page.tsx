@@ -177,7 +177,7 @@ function Room() {
             {FEATURES.split && <button type="button" onClick={() => setSheet("split")} className="grid place-items-center size-11 rounded-full hover:bg-raised text-muted" aria-label="Chia tiền"><ReceiptText size={20} /></button>}
             <label htmlFor="msg" className="sr-only">Tin nhắn</label>
             <input id="msg" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nhắn cho nhóm…" autoComplete="off" className="flex-1 min-w-0 h-11 px-2.5 sm:px-3 bg-transparent text-[16px] outline-none" />
-            <button disabled={!text.trim() || sending} className="grid place-items-center size-11 rounded-full bg-ink text-white disabled:opacity-30 transition active:scale-95" aria-label="Gửi"><SendHorizontal size={18} /></button>
+            <button disabled={!text.trim() || sending} className="grid place-items-center size-11 rounded-full bg-ink text-white disabled:opacity-30 transition" aria-label="Gửi"><SendHorizontal size={18} /></button>
           </form>
         </div>
       ) : (

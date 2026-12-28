@@ -2,7 +2,7 @@
 import { CourtArt } from "./CourtArt";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, X } from "lucide-react";
 import { PEOPLE, SPORTS, sportById, type SportId } from "@/lib/data";
 import { useStore } from "@/lib/store";
@@ -25,11 +25,11 @@ export function Mark({ size = 28, fg = "#0f2f23", bg = "#ffffff" }: { size?: num
 // Buttons: square-cornered on the site, 8px in the app; near-black primary.
 export const btn = {
   primary:
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-5 rounded-ctl bg-ink text-white font-medium transition active:scale-[.98] hover:bg-night-2 disabled:opacity-40 disabled:pointer-events-none",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-5 rounded-ctl bg-ink text-white font-medium transition hover:bg-night-2 disabled:opacity-40 disabled:pointer-events-none",
   accent:
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-5 rounded-ctl bg-accent text-white font-medium transition active:scale-[.98] hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-5 rounded-ctl bg-accent text-white font-medium transition hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none",
   ghost:
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-4 rounded-ctl border border-control bg-surface text-ink font-medium transition hover:bg-raised active:scale-[.98] disabled:opacity-40",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-4 rounded-ctl border border-control bg-surface text-ink font-medium transition hover:bg-raised disabled:opacity-40",
   quiet: "inline-flex items-center gap-1.5 h-9 px-2 rounded-ctl text-muted font-medium hover:text-ink hover:bg-raised transition",
   danger: "inline-flex items-center justify-center gap-2 whitespace-nowrap h-11 px-4 rounded-ctl border border-control bg-surface text-bad-ink font-medium hover:bg-bad-bg transition",
 };
@@ -71,11 +71,32 @@ export function SportChip({ id, size = "sm" }: { id: SportId; size?: "sm" | "md"
   );
 }
 
+/** The mark under the chosen one of a row. It goes first inside the row and glides when the choice changes; until it has measured, the chosen one keeps its own mark. */
+export function Slide({ on, className, children }: { on: string; className?: string; children?: React.ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const row = ref.current?.parentElement;
+    if (!row) return;
+    const measure = () => {
+      const el = row.querySelector<HTMLElement>(':scope > :is([aria-checked="true"], [aria-selected="true"], [aria-current])');
+      row.toggleAttribute("data-slide", !!el?.offsetWidth);
+      setBox(el?.offsetWidth ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight } : null);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    for (const el of [row, ...row.children]) if (el !== ref.current) watch.observe(el);
+    return () => watch.disconnect();
+  }, [on]);
+  return <span ref={ref} key={box ? "on" : "off"} aria-hidden="true" className={cx("slide", className)} style={box ? { translate: `${box.x}px ${box.y}px`, width: box.w, height: box.h } : { display: "none" }}>{children}</span>;
+}
+
 /** Pick a sport by its court. `all` adds a first choice for every sport. The boxes are equally wide and touch each other, so there is no gap to miss. */
 export function SportPicker<T extends SportId | "all">({ value, onChange, all, done }: { value: T; onChange: (v: T) => void; all?: boolean; done?: (id: SportId) => boolean }) {
   const rows = [...(all ? [{ id: "all" as const, name: "Tất cả" }] : []), ...SPORTS];
   return (
-    <div className="no-scrollbar -mx-4 grid auto-cols-[minmax(max-content,1fr)] grid-flow-col overflow-x-auto overflow-y-hidden border-b border-line px-2 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
+    <div className="no-scrollbar relative isolate -mx-4 grid auto-cols-[minmax(max-content,1fr)] grid-flow-col overflow-x-auto overflow-y-hidden border-b border-line px-2 sm:mx-0 sm:px-0" role="radiogroup" aria-label="Môn">
+      <Slide on={value} className="-z-10 rounded-t-inner border-b-[3px] border-ink bg-raised" />
       {rows.map((s) => {
         const on = value === s.id;
         return (
@@ -208,7 +229,8 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex p-1 rounded-card bg-raised border border-line">
+    <div role="radiogroup" aria-label={label} className="relative isolate inline-flex p-1 rounded-card bg-raised border border-line">
+      <Slide on={value} className="-z-10 rounded-ctl bg-surface shadow-[0_1px_3px_rgba(16,35,26,.12)]" />
       {options.map((o) => (
         <button
           key={o.value}

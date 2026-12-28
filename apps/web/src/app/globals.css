@@ -65,6 +65,26 @@ body { font-family: var(--font-sans); font-size: 16px; line-height: 1.5; color: 
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
 
+/* Every button gives way under the finger and springs back. The two curves are springs made by Motion's spring(). */
+:root { --spring: 800ms linear(0, .183, .564, .934, 1.172, 1.253, 1.216, 1.122, 1.026, .961, .936, .943, .966, .991, 1.009, 1.016, 1.015, 1.009, 1.003, .998, .996, .996, .998, .999, 1); --glide: 550ms linear(0, 0.115, 0.336, 0.553, 0.725, 0.846, 0.923, 0.968, 0.991, 1.002, 1.005, 1.006, 1.005, 1.003, 1.002, 1.001, 1.000, 1); }
+:where(button, a.rounded-ctl, a.rounded-full, a.rounded-card, .tap) {
+  --press: .94;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, opacity .15s, filter .15s, scale var(--spring);
+}
+/* Wide ones move by about as many pixels as small ones, round icons a little more. */
+:where(button, a):where(.w-full, .flex-1, .text-left, .rounded-card) { --press: .965; }
+:where(button, a):where(.size-9, .size-10, .size-11) { --press: .88; }
+:where(button, a.rounded-ctl, a.rounded-full, a.rounded-card, .tap):active:not(:disabled) { scale: var(--press); transition-duration: .15s, .15s, .15s, .15s, .15s, .15s, 80ms; transition-timing-function: ease-out; }
+/* While it is small it still takes the tap at its old edge. */
+:where(button, a.rounded-ctl, a.rounded-full, a.rounded-card, .tap):active:not(:disabled)::after { content: ""; position: absolute; inset: -8px; }
+
+/* The mark behind the chosen one slides over to the next (see Slide in ui.tsx). */
+.slide { position: absolute; left: 0; top: 0; pointer-events: none; transition: translate var(--glide), width var(--glide), height var(--glide); }
+[data-slide] > :is([aria-checked="true"], [aria-selected="true"]) { background: none; border-color: transparent; box-shadow: none; }
+[data-slide] > [aria-current] > .slide-own { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { :where(button, a, .tap) { --press: 1 !important; } }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

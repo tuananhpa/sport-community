@@ -93,7 +93,7 @@ function Profile() {
                 {LEVELS.map((l, i) => {
                   const on = d.level === i;
                   return (
-                    <button key={l} type="button" role="radio" aria-checked={on} onClick={() => up({ level: i })} className={cx("flex items-start gap-4 rounded-card border-[1.5px] p-4 text-left transition active:scale-[.99]", on ? "border-bib bg-bib-pale" : "border-line hover:border-control")}>
+                    <button key={l} type="button" role="radio" aria-checked={on} onClick={() => up({ level: i })} className={cx("flex items-start gap-4 rounded-card border-[1.5px] p-4 text-left transition", on ? "border-bib bg-bib-pale" : "border-line hover:border-control")}>
                       <span aria-hidden="true" className="flex h-11 items-end gap-1">{LEVELS.map((_, k) => <i key={k} className={cx("w-2 rounded-full", k <= i ? "bg-bib" : "bg-line")} style={{ height: 14 + k * 10 }} />)}</span>
                       <span><b className="block text-[18px] font-semibold">{l}</b><span className="text-[15px] text-muted">{LEVEL_NOTES[i]}</span></span>
                     </button>
