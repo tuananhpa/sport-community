@@ -10,11 +10,11 @@ import { rsvp, type Member } from "../src/lib/match";
 import { looksFake, normalizePhone } from "../src/lib/phone";
 import { SAFETY_ALERT } from "../src/lib/safety";
 import { INSIDE, insideUrl } from "./cloudinary";
-import { isEmail } from "./notify";
+import { cleanEmail, isEmail } from "./notify";
 import { Outbox, syncReady, type SyncEnv } from "./sync";
 import { dayTypeOf, minToHHMM, rangePrice, type PriceRule, priceListError } from "../src/lib/pricing";
 import { openNeeds, positionOf, type Need, type SportProfile } from "../src/lib/skills";
-import type { AdminData, AdminImage, Booking, Chat, Contact, Inbox, Invite, InviteStatus, Match, Me, Message, Notice, Poll, Role, Snapshot, SupportMessage } from "../src/lib/types";
+import type { AdminData, AdminImage, Booking, Brand, Chat, Contact, Inbox, Invite, InviteStatus, Match, Me, Message, Notice, Poll, Role, Snapshot, SupportMessage } from "../src/lib/types";
 
 type Val = string | number | null | ArrayBuffer;
 type Row = Record<string, Val>;
@@ -415,8 +415,10 @@ export class SiteDb {
       notices: u ? this.all("SELECT * FROM notices WHERE user=? ORDER BY at DESC", me).map((r): Notice => ({ id: r.id as string, userId: me, text: r.text as string, href: r.href as string, at: r.at as number, read: !!r.read })) : [],
       support,
       contact: this.contact(),
+      brand: this.brand(),
     };
   }
+  brand(): Brand { return JSON.parse((this.one("SELECT v FROM settings WHERE k='brand'")?.v as string) ?? "{}") as Brand; }
   contact(): Contact { return JSON.parse((this.one("SELECT v FROM settings WHERE k='contact'")?.v as string) ?? "{}") as Contact; }
 
   /* ── doing things ── */
@@ -540,7 +542,7 @@ export class SiteDb {
             ? [str(c.area, 60) || u.area]
             : this.areasOf(u);
         const primaryArea = nextAreas[0] ?? u.area;
-        const avatar = c.avatar === undefined ? prev.avatar : await this.avatar(c.avatar, u.id);
+        const avatar = c.avatar === undefined || c.avatar === prev.avatar ? prev.avatar : await this.avatar(c.avatar, u.id);
         const nextData: UserData = {
           ...prev,
           avatar,
@@ -1047,12 +1049,16 @@ export class SiteDb {
     this.sql.exec("INSERT INTO images VALUES(?,?,?,?,?,?)", id, mime, bytes, bytes.byteLength, by, this.now());
     return { id, url: `/api/img/${id}`, size: bytes.byteLength, at: this.now(), by };
   }
+  /** A photo that went to the photo store: only its address stays here, so the admin can find it again. */
+  noteImage(url: string, size: number, by: string) {
+    if (INSIDE.test(url)) this.sql.exec("INSERT OR IGNORE INTO images VALUES(?,?,NULL,?,?,?)", url.slice("/api/img/".length), "", int(size, 0, MAX_IMAGE * 4), by, this.now());
+  }
   image(id: string) { return this.one<{ mime: string; bytes: ArrayBuffer }>("SELECT mime, bytes FROM images WHERE id=?", id); }
 
   /* ── the admin ── */
   admin(): AdminData {
     return {
-      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone ?? "", mail: this.userData(u).mail, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), avatar: this.userData(u).avatar, bio: this.userData(u).bio, role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
+      users: this.all<User>("SELECT * FROM users ORDER BY created DESC").map((u) => ({ id: u.id, phone: u.phone ?? "", mail: this.userData(u).mail, google: !!this.userData(u).google, name: u.name, area: u.area, areas: this.areasOf(u), showPhone: this.showPhoneOf(u), avatar: this.userData(u).avatar, bio: this.userData(u).bio, role: u.role, verified: u.verified ?? undefined, banned: !!u.banned, open: !!u.open, skills: this.skillsOf(u), created: u.created, seen: u.seen })),
       venues: this.all("SELECT * FROM venues ORDER BY status='pending_review' DESC, at DESC").map((r) => this.toVenue(r)),
       matches: this.all("SELECT data FROM matches ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Match),
       bookings: this.all("SELECT data FROM bookings ORDER BY date DESC LIMIT 500").map((r) => JSON.parse(r.data as string) as Booking),
@@ -1062,7 +1068,9 @@ export class SiteDb {
         return { id: r.id, kind: r.kind, name: r.name, reach: r.reach, text: r.text, at: r.at, done: !!r.done, thread: th, reply: rep?.text, replyAt: rep?.at } as Inbox;
       }),
       images: this.all("SELECT id, size, at, uploader FROM images ORDER BY at DESC").map((r) => ({ id: r.id as string, url: `/api/img/${r.id}`, size: r.size as number, at: r.at as number, by: r.uploader as string })),
+      groups: this.all("SELECT * FROM chats WHERE match_id='' ORDER BY at DESC LIMIT 500").map((r) => { const g = this.toChat(r); return { id: g.id, name: g.name, hostId: g.hostId, memberIds: g.memberIds, at: r.at as number }; }),
       contact: this.contact(),
+      brand: this.brand(),
     };
   }
 
@@ -1083,18 +1091,44 @@ export class SiteDb {
       case "put-user": {
         const verified = d.verified === "admin" || d.verified === "sms" ? d.verified : undefined;
         const role: Role = d.role === "owner" ? "owner" : "player";
-        if (!id) return { id: await this.addUser({ phone: this.phone(d.phone), name: this.name(d.name), pass: this.pass(d.pass), verified, role, area: str(d.area, 60) || undefined }) };
+        const email = d.mail ? cleanEmail(d.mail) : undefined;
+        if (d.mail && !email) throw new Fail("Email chưa đúng.");
+        const box = email && this.by("mail", email);
+        if (box && box.id !== id) throw new Fail("Email này thuộc tài khoản khác.");
+        const face = d.avatar ? photo(d.avatar) : undefined;
+        if (d.avatar && !face) throw new Fail("Ảnh này không dùng được. Chọn ảnh khác nhé.");
+        const areas = Array.isArray(d.areas) ? [...new Set(d.areas.map((a) => str(a, 60)).filter(Boolean))].slice(0, 3) : undefined;
+        const bio = str(d.bio, 160).replace(/[<>]/g, "").replace(/\s+/g, " ") || undefined;
+        if (!id) {
+          if (!d.phone && !email) throw new Fail("Nhập số điện thoại hoặc email.");
+          const made = await this.addUser({ phone: d.phone ? this.phone(d.phone) : null, mail: email ?? undefined, name: this.name(d.name), pass: d.phone || d.pass ? this.pass(d.pass) : undefined, verified: d.phone ? verified : undefined, role, area: areas?.[0] ?? (str(d.area, 60) || undefined) });
+          this.sql.exec("UPDATE users SET open=?, data=? WHERE id=?", d.open === false ? 0 : 1, JSON.stringify({ ...this.userData(this.user(made)!), areas, bio, avatar: face, showPhone: !!d.showPhone }), made);
+          return { id: made };
+        }
         const u = this.user(id);
         if (!u) throw new Fail("Người dùng không còn.", "gone", 404);
+        const was = this.userData(u);
+        const next: UserData = {
+          ...was,
+          ...(d.mail === undefined ? {} : { mail: email ?? undefined }),
+          ...(areas ? { areas } : {}),
+          ...(d.bio === undefined ? {} : { bio }),
+          ...(d.showPhone === undefined ? {} : { showPhone: !!d.showPhone }),
+          ...(d.avatar === undefined ? {} : { avatar: face ?? undefined }),
+        };
         // Someone who signs in by email may not have given a number yet.
-        const phone = !d.phone && !u.phone ? null : this.phone(d.phone ?? u.phone);
+        const typed = d.phone === undefined ? u.phone : d.phone;
+        const phone = typed ? this.phone(typed) : null;
+        if (!phone && u.phone && !next.mail && !next.google) throw new Fail("Người này chỉ vào bằng số điện thoại. Thêm email trước khi bỏ số.");
+        if (!phone && !next.mail && !next.google) throw new Fail("Người này chỉ vào bằng email. Thêm số điện thoại trước khi bỏ email.");
         if (phone && this.one("SELECT 1 x FROM users WHERE phone=? AND id<>?", phone, id)) throw new Fail("Số này thuộc tài khoản khác.");
         const hash = d.pass ? await hashPass(this.pass(d.pass), u.salt) : u.hash;
-        this.sql.exec("UPDATE users SET phone=?, name=?, area=?, role=?, verified=?, banned=?, open=?, hash=? WHERE id=?", phone, this.name(d.name ?? u.name), str(d.area ?? u.area, 60), role, verified ?? null, d.banned ? 1 : 0, d.open ? 1 : 0, hash, id);
+        this.sql.exec("UPDATE users SET phone=?, name=?, area=?, role=?, verified=?, banned=?, open=?, hash=? WHERE id=?", phone, this.name(d.name ?? u.name), areas ? (areas[0] ?? "") : str(d.area ?? u.area, 60), role, phone ? (verified ?? null) : null, d.banned ? 1 : 0, d.open ? 1 : 0, hash, id);
         // The chat proved the old number, not the new one.
-        if (phone !== u.phone) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(u), tg: undefined }), id);
+        if (phone !== u.phone) next.tg = undefined;
+        this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify(next), id);
         if (d.banned || d.pass) this.sql.exec("DELETE FROM sessions WHERE user=?", id);
-        return { id };
+        return { id, ...(was.avatar && was.avatar !== next.avatar ? { gone: this.dropAvatar(was.avatar) } : {}) };
       }
       case "del-user": return { gone: this.dropUser(id) };
       case "drop-avatar": {
@@ -1128,8 +1162,59 @@ export class SiteDb {
         }
         const m = this.match(id);
         if (!m) throw new Fail("Kèo không còn.", "gone", 404);
-        this.putMatch(this.cleanMatch({ ...m, ...d }, m.hostId, m));
+        const host = this.user(String(d.hostId ?? m.hostId));
+        if (!host && d.hostId && d.hostId !== m.hostId) throw new Fail("Chọn người làm chủ kèo.");
+        const newHost = host && host.id !== m.hostId ? host : undefined;
+        const next = this.cleanMatch({ ...m, ...d }, newHost?.id ?? m.hostId, m);
+        // The host always plays, so a new one needs a place first.
+        if (newHost && !m.members.some((x) => x.userId === newHost.id && x.status === "going")) {
+          if (next.members.filter((x) => x.status === "going").length >= next.max) throw new Fail("Kèo đã đủ người. Tăng số người trước khi đổi sang chủ kèo mới.");
+          next.members = [...m.members.filter((x) => x.userId !== newHost.id), { userId: newHost.id, status: "going", joinedAt: this.now() }];
+          this.setMembers(m.chatId, [...(this.chat(m.chatId)?.memberIds ?? []), newHost.id]);
+        }
+        this.putMatch({ ...next, leaveRequests: m.leaveRequests });
+        if (newHost) {
+          this.sql.exec("UPDATE chats SET host=? WHERE id=?", newHost.id, m.chatId);
+          this.system(m.chatId, `Admin đã chuyển quyền chủ kèo cho ${newHost.name}.`);
+          this.notify(newHost.id, `Bạn là chủ kèo ${this.when(next)}`, `/keo/xem/?id=${m.id}`);
+        }
         if (d.cancelled && !m.cancelled) this.cancelMatch(this.match(id)!, "Admin đã hủy kèo này.");
+        return {};
+      }
+      case "match-add": case "match-drop": {
+        const m = this.match(id), x = this.user(String(d.userId ?? ""));
+        if (!m || !x) throw new Fail("Kèo hoặc người này không còn.", "gone", 404);
+        if (m.cancelled) throw new Fail("Kèo này đã hủy.");
+        if (c.op === "match-drop") {
+          if (x.id === m.hostId) throw new Fail("Đây là chủ kèo. Đổi chủ kèo trước.");
+          this.join(m, x, "declined");
+          this.notify(x.id, `Bạn không còn trong kèo ${this.when(m)}`, `/keo/xem/?id=${id}`);
+          return {};
+        }
+        if (m.members.some((y) => y.userId === x.id && y.status === "going")) throw new Fail(`${x.name} đang ở trong kèo rồi.`);
+        if (m.members.filter((y) => y.status === "going").length >= m.max) throw new Fail("Kèo đã đủ người. Tăng số người trước.");
+        this.join(m, x, "going");
+        this.notify(x.id, `Admin đã thêm bạn vào kèo ${this.when(m)}`, `/keo/xem/?id=${id}`);
+        return {};
+      }
+      case "put-group": {
+        const g = this.chat(id);
+        if (!g || g.matchId) throw new Fail("Nhóm không còn.", "gone", 404);
+        const name = d.name === undefined ? g.name : str(d.name, 60);
+        if (name.length < 2) throw new Fail("Nhập tên nhóm.");
+        // Takes people out; nobody is put into a private group from here.
+        const stay = Array.isArray(d.memberIds) ? g.memberIds.filter((x) => (d.memberIds as unknown[]).includes(x)) : g.memberIds;
+        const host = d.hostId === undefined ? g.hostId : String(d.hostId);
+        if (host !== g.hostId && !stay.includes(host)) throw new Fail("Trưởng nhóm phải là người trong nhóm.");
+        this.sql.exec("UPDATE chats SET name=?, host=? WHERE id=?", name, stay.includes(host) ? host : (stay[0] ?? ""), id);
+        this.setMembers(id, stay);
+        for (const x of g.memberIds) if (!stay.includes(x)) this.notify(x, `Bạn không còn trong nhóm ${name}`, "/nhom/");
+        return {};
+      }
+      case "del-group": {
+        const g = this.chat(id);
+        if (g?.matchId) throw new Fail("Nhóm này của một kèo. Xóa trong phần Kèo.");
+        for (const q of ["DELETE FROM messages WHERE chat=?", "DELETE FROM polls WHERE chat=?", "DELETE FROM chats WHERE id=?"]) this.sql.exec(q, id);
         return {};
       }
       case "del-match": {
@@ -1177,13 +1262,26 @@ export class SiteDb {
       }
       case "del-inbox": this.sql.exec("DELETE FROM inbox WHERE id=?", id); return {};
       case "del-image": {
-        const url = `/api/img/${id}`;
+        const url = photo(`/api/img/${id}`);
+        if (!url) throw new Fail("Ảnh không còn.", "gone", 404);
         const used = this.all("SELECT * FROM venues WHERE data LIKE ?", `%${url}"%`).map((r) => this.toVenue(r));
-        const last = used.find((v) => v.photos.every((p) => p === url));
+        const last = used.find((v) => v.photos.length > 0 && v.photos.every((p) => p === url));
         if (last) throw new Fail(`Đây là ảnh duy nhất của ${last.name}. Thêm ảnh khác cho sân trước khi xóa.`);
         for (const v of used) this.putVenue({ ...v, photos: v.photos.filter((p) => p !== url), priceBoards: v.priceBoards?.filter((p) => p !== url) });
-        for (const x of this.all<User>("SELECT * FROM users WHERE data LIKE ?", `%${url}"%`)) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(x), avatar: undefined }), x.id);
+        for (const x of this.all<User>("SELECT * FROM users WHERE data LIKE ?", `%${url}"%`)) if (this.userData(x).avatar === url) this.sql.exec("UPDATE users SET data=? WHERE id=?", JSON.stringify({ ...this.userData(x), avatar: undefined }), x.id);
+        const { logo, logoDark, ...brand } = this.brand();
+        if (logo === url || logoDark === url) this.sql.exec("INSERT OR REPLACE INTO settings VALUES('brand',?)", JSON.stringify({ ...brand, ...(logo === url ? {} : { logo }), ...(logoDark === url ? {} : { logoDark }) }));
+        // The photos the site came with are part of its pages, so only what was uploaded here is also deleted from the photo store.
+        const uploaded = !!this.one("SELECT 1 x FROM images WHERE id=?", id);
         this.sql.exec("DELETE FROM images WHERE id=?", id);
+        return uploaded ? { gone: url } : {};
+      }
+      case "put-brand": {
+        const line = (x: unknown, max: number) => str(x, max).replace(/[<>\n]/g, " ").replace(/\s+/g, " ").trim() || undefined;
+        const v: Brand = { name: line(d.name, 40), hero: line(d.hero, 80), tagline: line(d.tagline, 160), logo: photo(d.logo) ?? undefined, logoDark: photo(d.logoDark) ?? undefined };
+        if (v.name && v.name.length < 2) throw new Fail("Tên trang cần ít nhất 2 ký tự.");
+        if ((d.logo && !v.logo) || (d.logoDark && !v.logoDark)) throw new Fail("Ảnh này không dùng được. Chọn ảnh khác nhé.");
+        this.sql.exec("INSERT OR REPLACE INTO settings VALUES('brand',?)", JSON.stringify(v));
         return {};
       }
       case "put-contact": {
@@ -1218,6 +1316,8 @@ export class Site {
         const t = (await req.json()) as { op: "start" | "open" | "contact"; phone: string; chat: string; nonce: string; fresh?: boolean };
         return json(t.op === "start" ? this.db.tgStart(t.phone, !!t.fresh) : { result: t.op === "open" ? this.db.tgOpen(t.nonce, t.chat) : this.db.tgContact(t.chat, t.phone) });
       }
+      if (url.pathname === "/brand") return json(this.db.brand());
+      if (url.pathname === "/note-image") { const i = (await req.json()) as { url: string; size: number; by: string }; this.db.noteImage(i.url, i.size, i.by); return json({}); }
       if (url.pathname === "/sync") return json({ ready: syncReady(this.env), ...(await this.out.flush(this.env)) });
       if (url.pathname === "/image") {
         if (req.method === "GET") {

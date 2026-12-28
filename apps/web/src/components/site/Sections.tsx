@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { RULES } from "@/lib/policy";
+import { Named } from "@/components/brand";
 import { siteBtn } from "./chrome";
 
 /* ───────────── For venue owners ───────────── */
@@ -41,7 +42,7 @@ export function Faq() {
               <span aria-hidden="true" className="text-[26px] font-normal leading-none text-moss group-open:hidden">+</span>
               <span aria-hidden="true" className="hidden text-[26px] font-normal leading-none text-moss group-open:block">–</span>
             </summary>
-            <p className="max-w-[62ch] pb-6 text-[17px]">{f.a}</p>
+            <p className="max-w-[62ch] pb-6 text-[17px]"><Named>{f.a}</Named></p>
           </details>
         ))}
       </div>

@@ -15,7 +15,7 @@ export function header(s: string): string {
   return [...out, part].map((x) => `=?UTF-8?B?${base64(x)}?=`).join("\r\n ");
 }
 
-export async function gmail(user: string, pass: string, to: string, subject: string, text: string, connect?: Connect, wait = 15_000): Promise<{ ok: boolean; at?: string; code?: string }> {
+export async function gmail(user: string, pass: string, to: string, subject: string, text: string, { connect, wait = 15_000, name = "Sport Community" }: { connect?: Connect; wait?: number; name?: string } = {}): Promise<{ ok: boolean; at?: string; code?: string }> {
   // One odd character here could start a command of its own.
   if (![user, to].every((x) => /^[\x21-\x7e]+$/.test(x) && !/[<>]/.test(x))) return { ok: false, at: "address" };
   let socket: Socket | undefined, step = "connect", timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +49,7 @@ export async function gmail(user: string, pass: string, to: string, subject: str
     // In base64 no line of the text can be a lone dot, which would end the message.
     const body = base64(text).replace(/.{76}/g, "$&\r\n");
     await say("text", [
-      `From: Sport Community <${user}>`, `To: <${to}>`, `Subject: ${header(subject)}`, `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`, `Message-ID: <${crypto.randomUUID()}@${user.split("@")[1]}>`,
+      `From: ${header(name)} <${user}>`, `To: <${to}>`, `Subject: ${header(subject)}`, `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`, `Message-ID: <${crypto.randomUUID()}@${user.split("@")[1]}>`,
       "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "Auto-Submitted: auto-generated", "", body, ".",
     ].join("\r\n"), "250");
     await writer.write(enc.encode("QUIT\r\n")).catch(() => {});

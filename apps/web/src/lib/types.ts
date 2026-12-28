@@ -88,6 +88,8 @@ export type Message = { id: string; chatId: string; userId: string; text?: strin
 export type Poll = { id: string; chatId: string; question: string; options: { id: string; text: string; votes: string[] }[]; multi: boolean; closed: boolean; by: string };
 export type Notice = { id: string; userId: string; text: string; href: string; at: number; read: boolean };
 export type SupportMessage = { id: string; sender: "user" | "admin"; text: string; at: number };
+/** What the admin can change about the site itself. An empty field keeps the built-in one. */
+export type Brand = { name?: string; logo?: string; /** For dark backgrounds, when the first one would not show. */ logoDark?: string; hero?: string; tagline?: string };
 /** How to reach the admin. Empty until the admin fills it in. */
 export type Contact = { zalo?: string; phone?: string; email?: string; facebook?: string; hours?: string };
 
@@ -111,10 +113,13 @@ export type Snapshot = {
   notices: Notice[];
   support: SupportMessage[];
   contact: Contact;
+  brand: Brand;
 };
 
 /* The admin page */
-export type AdminUser = { id: string; phone: string; mail?: string; name: string; area: string; areas?: string[]; showPhone?: boolean; role: Role; verified?: "sms" | "admin"; banned: boolean; open: boolean; skills: Me["skills"]; avatar?: string; bio?: string; created: number; seen: number };
+export type AdminUser = { id: string; phone: string; mail?: string; google?: boolean; name: string; area: string; areas?: string[]; showPhone?: boolean; role: Role; verified?: "sms" | "admin"; banned: boolean; open: boolean; skills: Me["skills"]; avatar?: string; bio?: string; created: number; seen: number };
 export type Inbox = { id: string; kind: "contact" | "report" | "lead"; name: string; reach: string; text: string; at: number; done: boolean; thread?: string; reply?: string; replyAt?: number };
 export type AdminImage = { id: string; url: string; size: number; at: number; by: string };
-export type AdminData = { users: AdminUser[]; venues: Venue[]; matches: Match[]; bookings: Booking[]; inbox: Inbox[]; images: AdminImage[]; contact: Contact };
+/** A group people made themselves. The admin sees who is in it, never what they write. */
+export type AdminGroup = { id: string; name: string; hostId: string; memberIds: string[]; at: number };
+export type AdminData = { users: AdminUser[]; venues: Venue[]; matches: Match[]; bookings: Booking[]; inbox: Inbox[]; images: AdminImage[]; groups: AdminGroup[]; contact: Contact; brand: Brand };

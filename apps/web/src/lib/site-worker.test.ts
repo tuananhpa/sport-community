@@ -227,6 +227,78 @@ describe("admin", () => {
     expect(db.admin().venues.find((x) => x.slug === v.slug)!.photos).toEqual([v.photos[0]]);
     expect(db.image(i.id)).toBeUndefined();
   });
+  it("changes the site's logo and name, and takes only its own photos", async () => {
+    const i = db.addImage("image/png", new Uint8Array([1]).buffer, "admin");
+    await db.manage({ op: "put-brand", data: { name: "  Sân <b>Ta</b> ", logo: i.url, hero: "Chơi thôi", tagline: "" } });
+    expect((await snap()).brand).toEqual({ name: "Sân b Ta /b", logo: i.url, hero: "Chơi thôi" });
+    for (const logo of ["https://evil.test/x.png", "javascript:alert(1)", "/api/img/../admin", "data:image/svg+xml,<svg/>"]) await expect(db.manage({ op: "put-brand", data: { logo } })).rejects.toThrow(/không dùng được/);
+    await expect(run({ op: "put-brand", data: { name: "Hack" } } as never)).rejects.toThrow();
+    await db.manage({ op: "del-image", id: i.id });
+    expect((await snap()).brand).toEqual({ name: "Sân b Ta /b", hero: "Chơi thôi" });
+    await db.manage({ op: "put-brand", data: {} });
+    expect((await snap()).brand).toEqual({});
+  });
+  it("lists photos kept in the photo store and says which one to delete there", async () => {
+    const url = "/api/img/c/v1798119355/uploads/abc.jpg";
+    db.noteImage(url, 1234, "admin");
+    db.noteImage("https://evil.test/x.jpg", 1, "admin");
+    expect(db.admin().images).toMatchObject([{ url, size: 1234, by: "admin" }]);
+    expect(await db.manage({ op: "del-image", id: "c/v1798119355/uploads/abc.jpg" })).toEqual({ gone: url });
+    expect(db.admin().images).toEqual([]);
+    expect(await db.manage({ op: "del-image", id: "c/v1798119355/venues/cua-trang.jpg" })).toEqual({});
+  });
+  it("edits every part of a person, and never leaves them without a way in", async () => {
+    const a = await join("Minh Anh", "0901234568"), b = await join("Hải Đăng", "0902223344");
+    const put = (id: string, data: Record<string, unknown>) => db.manage({ op: "put-user", id, data: { open: true, ...data } });
+    await put(a.id, { mail: " Anh@Example.com ", bio: "Đá <tối>", areas: ["Quận 5", "Quận 5", "Quận 1", "Quận 3", "Quận 7"], showPhone: true, avatar: "/api/img/c/v1/uploads/a.jpg" });
+    expect(db.admin().users.find((u) => u.id === a.id)).toMatchObject({ mail: "anh@example.com", bio: "Đá tối", area: "Quận 5", areas: ["Quận 5", "Quận 1", "Quận 3"], showPhone: true, avatar: "/api/img/c/v1/uploads/a.jpg" });
+    expect((await snap(a.token)).me!.areas).toEqual(["Quận 5", "Quận 1", "Quận 3"]);
+    await expect(put(b.id, { mail: "anh@example.com" })).rejects.toThrow(/tài khoản khác/);
+    await expect(put(b.id, { mail: "khong phai email" })).rejects.toThrow(/Email chưa đúng/);
+    await expect(put(b.id, { avatar: "https://evil.test/a.jpg" })).rejects.toThrow(/không dùng được/);
+    await expect(put(b.id, { phone: "" })).rejects.toThrow(/chỉ vào bằng số/);
+    await put(a.id, { phone: "" });
+    await expect(put(a.id, { mail: "" })).rejects.toThrow(/chỉ vào bằng email/);
+    expect(await put(a.id, { avatar: "" })).toEqual({ id: a.id, gone: "/api/img/c/v1/uploads/a.jpg" });
+    expect(db.admin().users.find((u) => u.id === a.id)).toMatchObject({ phone: "", mail: "anh@example.com", bio: "Đá tối" });
+    expect(JSON.stringify((await snap()).people)).not.toMatch(/example\.com|090/);
+    const made = await db.manage({ op: "put-user", data: { name: "Người mới", mail: "moi@example.com", areas: ["Quận 1"], open: true } });
+    expect(db.admin().users.find((u) => u.id === made.id)).toMatchObject({ phone: "", mail: "moi@example.com", areas: ["Quận 1"] });
+  });
+  it("moves people in and out of a game, and hands it to someone else", async () => {
+    const [a, b, c] = [await join("Chủ Kèo", "0901234568"), await join("Người Hai", "0902223344"), await join("Người Ba", "0903334455")];
+    const { id } = await run({ ...game, max: 2, needs: [], token: a.token });
+    const m = () => db.admin().matches.find((x) => x.id === id)!;
+    const going = () => m().members.filter((x) => x.status === "going").map((x) => x.userId).sort();
+    const go = (op: string, userId: string) => db.manage({ op, id: String(id), data: { userId } });
+    await go("match-add", b.id);
+    expect(going()).toEqual([a.id, b.id].sort());
+    await expect(go("match-add", c.id)).rejects.toThrow(/đủ người/);
+    await expect(go("match-drop", a.id)).rejects.toThrow(/chủ kèo/);
+    await expect(db.manage({ op: "put-match", id: String(id), data: { hostId: c.id } })).rejects.toThrow(/đủ người/);
+    await db.manage({ op: "put-match", id: String(id), data: { hostId: b.id } });
+    expect(m().hostId).toBe(b.id);
+    await go("match-drop", a.id);
+    expect(going()).toEqual([b.id]);
+    expect((await snap(a.token)).notices.some((n) => /không còn trong kèo/.test(n.text))).toBe(true);
+    await db.manage({ op: "put-match", id: String(id), data: { hostId: c.id } });
+    expect([m().hostId, going()]).toEqual([c.id, [b.id, c.id].sort()]);
+  });
+  it("edits a group without showing what is written in it", async () => {
+    const [a, b, c] = [await join("Trưởng Nhóm", "0901234568"), await join("Người Hai", "0902223344"), await join("Người Ba", "0903334455")];
+    const { id } = await run({ op: "create-group", token: a.token, name: "Nhóm cũ" });
+    await run({ op: "join-chat", id, token: b.token } as never);
+    await run({ op: "send", id, text: "chuyện riêng của nhóm", token: a.token } as never);
+    expect(JSON.stringify(db.admin())).not.toContain("chuyện riêng của nhóm");
+    const put = (data: Record<string, unknown>) => db.manage({ op: "put-group", id: String(id), data });
+    await expect(put({ hostId: c.id })).rejects.toThrow(/trong nhóm/);
+    await put({ name: "Nhóm mới", hostId: b.id, memberIds: [b.id, c.id] });
+    expect(db.admin().groups).toMatchObject([{ name: "Nhóm mới", hostId: b.id, memberIds: [b.id] }]);
+    await db.manage({ op: "del-group", id: String(id) });
+    expect(db.admin().groups).toEqual([]);
+    const g = await run({ ...game, token: a.token });
+    await expect(db.manage({ op: "del-group", id: db.admin().matches.find((x) => x.id === g.id)!.chatId })).rejects.toThrow(/phần Kèo/);
+  });
   it("keeps photos and messages from the contact form", async () => {
     const i = db.addImage("image/png", new Uint8Array([1, 2, 3]).buffer, "admin");
     expect([...new Uint8Array(db.image(i.id)!.bytes)]).toEqual([1, 2, 3]);

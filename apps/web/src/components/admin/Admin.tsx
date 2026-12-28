@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarCheck, Contact, Eye, EyeOff, IdCard, Images, Inbox as InboxIcon, LayoutGrid, LogOut, MapPin, MessageCircleQuestion, Plus, Upload, Users, UsersRound } from "lucide-react";
-import { BRAND, SPORTS, sportById, type SportId } from "@/lib/data";
+import { CalendarCheck, Contact, Eye, EyeOff, IdCard, Images, Inbox as InboxIcon, LayoutGrid, LogOut, MapPin, MessageCircleQuestion, MessagesSquare, Palette, Plus, Upload, Users, UsersRound } from "lucide-react";
+import { SPORTS, sportById, type SportId, type Venue } from "@/lib/data";
 import { formatDay, timeAgo, todayISO } from "@/lib/date";
 import { formatPhone } from "@/lib/phone";
 import { minToHHMM } from "@/lib/pricing";
@@ -10,13 +10,15 @@ import type { AdminData, Contact as ContactInfo } from "@/lib/types";
 import { uploadImage } from "@/lib/upload";
 import { thumb } from "@/lib/venue";
 import { QaDesk } from "@/components/app/QaDesk";
-import { Mark, Pill, ScreenSkeleton, Toaster, btn, card, cx, field, useToast } from "@/components/ui";
-import { BookingForm, MatchForm, STATUS, SkillsForm, UserForm, VenueForm } from "./forms";
+import { BrandName, Logo } from "@/components/brand";
+import { Pill, ScreenSkeleton, Toaster, btn, card, cx, field, useToast } from "@/components/ui";
+import { BrandTab } from "./BrandTab";
+import { BookingForm, GroupForm, MatchForm, STATUS, SkillsForm, UserForm, VenueForm } from "./forms";
 import { DeskContext, Head, Remove, Row, Rows, Text, plain, useDesk, type Call } from "./kit";
 
 const SLOT = "sportcom-admin-key";
 const TABS = [
-  ["tong-quan", "Tổng quan", LayoutGrid], ["san", "Sân", MapPin], ["hinh-anh", "Hình ảnh", Images], ["nguoi-dung", "Người dùng", Users], ["keo", "Kèo", UsersRound],
+  ["tong-quan", "Tổng quan", LayoutGrid], ["logo", "Logo và tên", Palette], ["san", "Sân", MapPin], ["hinh-anh", "Hình ảnh", Images], ["nguoi-dung", "Người dùng", Users], ["keo", "Kèo", UsersRound], ["nhom", "Nhóm chat", MessagesSquare],
   ["dat-san", "Đặt sân", CalendarCheck], ["tin-nhan", "Tin nhắn", InboxIcon], ["hoi-dap", "Hỏi đáp", MessageCircleQuestion], ["lien-he", "Thông tin liên hệ", Contact],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -57,6 +59,10 @@ export function Admin() {
     return () => removeEventListener("hashchange", at);
   }, [enter]);
 
+  const open = !!data;
+  // On a phone the row of sections is wider than the screen.
+  useEffect(() => { document.querySelector('nav[aria-label="Quản trị"] [aria-current]')?.scrollIntoView({ inline: "center", block: "nearest" }); }, [tab, open]);
+
   const call = useCallback<Call>(async (op, id, body) => {
     const a = await ask(key, op, id, body);
     if (a.all) setData(a.all);
@@ -74,7 +80,7 @@ export function Admin() {
     return (
       <main className="grid min-h-dvh place-items-center bg-night p-5">
         <form onSubmit={(e) => { e.preventDefault(); const k = String(new FormData(e.currentTarget).get("key") ?? "").trim(); if (/^[\x21-\x7e]+$/.test(k)) enter(k); else setErr("Nhập mã admin."); }} className="w-full max-w-[420px] rounded-card bg-white p-6 sm:p-8">
-          <Mark size={36} bg="#fff" />
+          <Logo size={36} bg="#fff" />
           <h1 className="mt-4 font-display text-[28px] font-extrabold leading-tight">Trang quản trị</h1>
           <label htmlFor="ad-key" className="mt-5 block font-medium">Mã admin</label>
           <input id="ad-key" name="key" type="password" autoComplete="current-password" autoFocus className={cx(field, "mt-1.5")} />
@@ -86,13 +92,13 @@ export function Admin() {
     );
 
   const todo: Partial<Record<Tab, number>> = { san: data.venues.filter((v) => v.status === "pending_review").length, "tin-nhan": data.inbox.filter((i) => !i.done).length, "dat-san": data.bookings.filter((b) => b.status === "pending" && b.date >= todayISO()).length };
-  const Screen = { "tong-quan": Overview, san: VenuesTab, "hinh-anh": ImagesTab, "nguoi-dung": UsersTab, keo: MatchesTab, "dat-san": BookingsTab, "tin-nhan": InboxTab, "hoi-dap": QaTab, "lien-he": ContactTab }[tab];
+  const Screen = { "tong-quan": Overview, logo: BrandTab, san: VenuesTab, "hinh-anh": ImagesTab, "nguoi-dung": UsersTab, keo: MatchesTab, nhom: GroupsTab, "dat-san": BookingsTab, "tin-nhan": InboxTab, "hoi-dap": QaTab, "lien-he": ContactTab }[tab];
   return (
     <DeskContext.Provider value={desk}>
       <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr] [&>*]:min-w-0">
         <aside className="bg-night text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:p-4">
           <div className="flex items-center justify-between px-4 py-3 lg:px-2 lg:pb-6">
-            <span className="flex items-center gap-2.5"><Mark size={26} fg="#3cc46e" bg="#0f2f23" /><span className="leading-tight"><b className="block font-semibold">{BRAND}</b><span className="text-[13px] text-white/75">Quản trị</span></span></span>
+            <span className="flex items-center gap-2.5"><Logo size={26} dark fg="#3cc46e" bg="#0f2f23" brand={data.brand} /><span className="leading-tight"><b className="block font-semibold">{data.brand.name ?? <BrandName />}</b><span className="text-[13px] text-white/75">Quản trị</span></span></span>
             <button type="button" onClick={() => leave()} aria-label="Thoát quản trị" className="grid size-11 place-items-center rounded-full hover:bg-white/10 lg:hidden"><LogOut size={19} /></button>
           </div>
           <nav aria-label="Quản trị" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-0">
@@ -168,15 +174,27 @@ function VenuesTab() {
   );
 }
 
+const PAGE = 48;
 function ImagesTab() {
   const { data, call, adminKey, nameOf } = useDesk();
   const toast = useToast((s) => s.show);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState("");
+  const [q, setQ] = useState("");
+  const [loose, setLoose] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+  // What was uploaded here, and every photo a venue shows.
+  const all = useMemo(() => {
+    const at = new Map<string, Venue[]>();
+    for (const v of data.venues) for (const p of new Set([...v.photos, ...(v.priceBoards ?? [])])) if (p.startsWith("/api/img/")) at.set(p, [...(at.get(p) ?? []), v]);
+    const mine = new Set(data.images.map((i) => i.url));
+    return [...data.images.map((i) => ({ ...i, at: at.get(i.url) ?? [] })), ...[...at].filter(([url]) => !mine.has(url)).map(([url, vs]) => ({ id: url.slice("/api/img/".length), url, size: 0, by: "", at: vs }))];
+  }, [data.venues, data.images]);
+  const list = all.filter((i) => (!loose || !i.at.length) && (!q || plain(i.at.map((v) => v.name).join(" ")).includes(plain(q))));
   const add = async (files: FileList | null) => {
-    const all = Array.from(files ?? []);
-    for (const [i, f] of all.entries()) {
-      setBusy(`Đang tải ${i + 1}/${all.length}`);
+    const picked = Array.from(files ?? []);
+    for (const [i, f] of picked.entries()) {
+      setBusy(`Đang tải ${i + 1}/${picked.length}`);
       const r = await uploadImage(f, adminKey);
       if (!r.ok) { toast(r.error); break; }
     }
@@ -185,31 +203,36 @@ function ImagesTab() {
   };
   const attach = async (url: string, slug: string) => {
     const v = data.venues.find((x) => x.slug === slug)!;
+    if (v.photos.length >= 15) return toast(`${v.name} đã đủ 15 ảnh. Bỏ bớt trước khi thêm.`);
     const r = await call("put-venue", slug, { photos: [...v.photos, url] });
     toast(r.ok ? `Đã thêm vào ${v.name}` : r.error);
   };
   return (
     <div>
-      <Head title="Hình ảnh" count={data.images.length} action={<button type="button" disabled={!!busy} onClick={() => input.current?.click()} className={btn.primary}><Upload size={18} />{busy || "Tải ảnh lên"}</button>} />
+      <Head title="Hình ảnh" count={list.length} q={q} setQ={(x) => { setQ(x); setShown(PAGE); }} action={<button type="button" disabled={!!busy} onClick={() => input.current?.click()} className={btn.primary}><Upload size={18} />{busy || "Tải ảnh lên"}</button>}>
+        <label className="flex h-11 items-center gap-2"><input type="checkbox" checked={loose} onChange={(e) => { setLoose(e.target.checked); setShown(PAGE); }} className="size-5 accent-[#0b7a45]" />Chưa gắn vào sân</label>
+      </Head>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-      {!data.images.length ? <p className={cx(card, "p-8 text-center text-muted")}>Chưa có ảnh nào được tải lên. Ảnh thêm trong phần Sân cũng nằm ở đây.</p> : (
+      {!list.length ? <p className={cx(card, "p-8 text-center text-muted")}>{q || loose ? "Không có ảnh nào." : "Chưa có ảnh nào được tải lên."}</p> : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {data.images.map((i) => {
-            const at = data.venues.filter((v) => [...v.photos, ...(v.priceBoards ?? [])].includes(i.url));
+          {list.slice(0, shown).map((i) => {
+            const logo = i.url === data.brand.logo || i.url === data.brand.logoDark;
+            const place = i.at.map((v) => v.name).join(", ");
             return (
               <li key={i.id} className={cx(card, "relative overflow-hidden")}>
-                <a href={i.url} target="_blank" rel="noreferrer"><img src={i.url} alt={at.length ? `Ảnh ${at[0].name}` : "Ảnh chưa gắn vào sân"} loading="lazy" className="aspect-[4/3] w-full object-cover" /></a>
-                <span className="absolute right-2 top-2"><Remove small op="del-image" id={i.id} name="ảnh này" note={at.length ? `Ảnh sẽ biến mất khỏi ${at.map((v) => v.name).join(", ")} và không khôi phục được.` : undefined} /></span>
+                <a href={i.url} target="_blank" rel="noreferrer"><img src={thumb(i.url)} alt={place ? `Ảnh ${place}` : "Ảnh chưa gắn vào sân"} loading="lazy" className={cx("aspect-[4/3] w-full bg-raised", logo ? "object-contain p-4" : "object-cover")} /></a>
+                <span className="absolute right-2 top-2"><Remove small op="del-image" id={i.id} name="ảnh này" note={logo ? "Trang sẽ quay về logo gốc." : place ? `Ảnh sẽ biến mất khỏi ${place} và không khôi phục được.` : undefined} /></span>
                 <div className="p-3 text-[14px]">
-                  <p className="font-medium">{at.length ? at.map((v) => v.name).join(", ") : "Chưa gắn vào sân"}</p>
-                  <p className="text-muted">{Math.round(i.size / 1024)} KB · {i.by === "admin" ? "Admin" : nameOf(i.by)}</p>
-                  {!at.length && <select aria-label="Gắn vào sân" value="" onChange={(e) => attach(i.url, e.target.value)} className={cx(field, "mt-2")}><option value="" disabled>Gắn vào sân…</option>{data.venues.map((v) => <option key={v.slug} value={v.slug}>{v.name}</option>)}</select>}
+                  <p className="font-medium">{logo ? "Logo của trang" : place || "Chưa gắn vào sân"}</p>
+                  {i.size > 0 && <p className="text-muted">{Math.round(i.size / 1024)} KB · {i.by === "admin" ? "Admin" : nameOf(i.by)}</p>}
+                  {!place && !logo && <select aria-label="Gắn vào sân" value="" onChange={(e) => attach(i.url, e.target.value)} className={cx(field, "mt-2")}><option value="" disabled>Gắn vào sân…</option>{data.venues.map((v) => <option key={v.slug} value={v.slug}>{v.name}</option>)}</select>}
                 </div>
               </li>
             );
           })}
         </ul>
       )}
+      {list.length > shown && <button type="button" onClick={() => setShown(shown + PAGE)} className={cx(btn.ghost, "mx-auto mt-5 flex")}>Xem thêm {Math.min(PAGE, list.length - shown)} ảnh</button>}
     </div>
   );
 }
@@ -219,14 +242,14 @@ function UsersTab() {
   const [q, setQ] = useState("");
   const [edit, setEdit] = useState<string | null>(null);
   const [skills, setSkills] = useState<string | null>(null);
-  const list = data.users.filter((u) => plain(`${u.name} ${u.phone} ${u.area}`).includes(plain(q.replace(/(\d)\s+(?=\d)/g, "$1"))));
+  const list = data.users.filter((u) => plain(`${u.name} ${u.phone} ${u.mail ?? ""} ${u.area}`).includes(plain(q.replace(/(\d)\s+(?=\d)/g, "$1"))));
   const open = data.users.find((u) => u.id === edit);
   const prof = data.users.find((u) => u.id === skills);
   return (
     <div>
       <Head title="Người dùng" count={list.length} q={q} setQ={setQ} action={<button type="button" onClick={() => setEdit("new")} className={btn.primary}><Plus size={18} />Thêm người dùng</button>} />
       <Rows empty={q ? "Không tìm thấy ai." : "Chưa có ai đăng ký."}>{list.map((u) => (
-        <Row key={u.id} title={u.name} sub={<>{[formatPhone(u.phone), u.mail, u.area].filter(Boolean).join(" · ")}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ"} · ghé {timeAgo(u.seen)}</>}
+        <Row key={u.id} title={u.name} pic={u.avatar ? <img src={u.avatar.replace("/api/img/c/", "/api/img/a/")} alt="" loading="lazy" className="size-11 shrink-0 rounded-full object-cover" /> : undefined} sub={<>{[u.phone && formatPhone(u.phone), u.mail, u.area].filter(Boolean).join(" · ")}<br />{Object.keys(u.skills).map((s) => sportById(s as SportId).name).join(", ") || "Chưa làm hồ sơ"} · ghé {timeAgo(u.seen)}</>}
           tags={<>{u.role === "owner" && <Pill tone="info">Chủ sân</Pill>}{u.verified && <Pill tone="ok">Đã xác thực</Pill>}{u.banned && <Pill tone="bad">Đã khóa</Pill>}{!u.open && <Pill tone="neutral">Không nhận lời mời</Pill>}</>}
           extra={<button type="button" onClick={() => setSkills(u.id)} aria-label={`Hồ sơ của ${u.name}`} className="grid size-11 place-items-center rounded-ctl hover:bg-raised"><IdCard size={18} /></button>}
           onEdit={() => setEdit(u.id)} remove={<Remove op="del-user" id={u.id} name={u.name} note="Hồ sơ, lời mời và kèo người này đang mở sẽ mất theo, không khôi phục được. Chỉ muốn chặn thì khóa tài khoản trong phần sửa." />} />
@@ -256,6 +279,25 @@ function MatchesTab() {
           onEdit={() => setEdit(m.id)} remove={<Remove op="del-match" id={m.id} name="kèo này" note="Kèo và nhóm chat của kèo mất hẳn, người tham gia không được báo. Muốn báo cho họ thì hủy kèo trong phần sửa." />} />
       ))}</Rows>
       {(edit === "new" || open) && <MatchForm key={edit} m={open} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+function GroupsTab() {
+  const { data, nameOf } = useDesk();
+  const [q, setQ] = useState("");
+  const [edit, setEdit] = useState<string | null>(null);
+  const list = data.groups.filter((g) => plain(`${g.name} ${g.memberIds.map(nameOf).join(" ")}`).includes(plain(q)));
+  const open = data.groups.find((g) => g.id === edit);
+  return (
+    <div>
+      <Head title="Nhóm chat" count={list.length} q={q} setQ={setQ} />
+      <Rows empty={q ? "Không tìm thấy nhóm nào." : "Chưa có nhóm nào. Nhóm của kèo nằm trong phần Kèo."}>{list.map((g) => (
+        <Row key={g.id} title={g.name} sub={<>{g.memberIds.slice(0, 6).map(nameOf).join(", ") || "Không còn ai"}{g.memberIds.length > 6 && ` và ${g.memberIds.length - 6} người khác`}</>}
+          tags={<Pill tone="neutral">{g.memberIds.length} người</Pill>}
+          onEdit={() => setEdit(g.id)} remove={<Remove op="del-group" id={g.id} name={`nhóm ${g.name}`} note="Tin nhắn và bình chọn trong nhóm mất hẳn, không khôi phục được." />} />
+      ))}</Rows>
+      {open && <GroupForm key={edit} g={open} onClose={() => setEdit(null)} />}
     </div>
   );
 }

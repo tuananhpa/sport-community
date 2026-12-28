@@ -9,6 +9,7 @@ import { startFlowHref } from "@/lib/flow";
 import { rankForPosition } from "@/lib/skills";
 import { CourtArt } from "@/components/CourtArt";
 import { cx, useHydrated } from "@/components/ui";
+import { Hero } from "@/components/brand";
 import { siteBtn } from "@/components/site/chrome";
 import { CHAPTERS, clamp, smooth } from "./timeline";
 import { SHOWS } from "./shows";
@@ -345,7 +346,7 @@ export function Film() {
         </div>
 
         {chapter(0, <>
-          <h1 className="font-display text-[clamp(34px,10.5vw,56px)] font-black leading-[0.96] md:text-[clamp(52px,6.2vw,104px)]">Tìm sân, tìm người chơi cùng</h1>
+          <h1 className="font-display text-[clamp(34px,10.5vw,56px)] font-black leading-[0.96] md:text-[clamp(52px,6.2vw,104px)]"><Hero>Tìm sân, tìm người chơi cùng</Hero></h1>
           <p className={cx(p, "max-md:mt-3")}>Kèo là trận đang rủ thêm người. Muốn chơi thì vào, thiếu người thì mở kèo.</p>
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap md:mt-6 md:gap-3">
             <Link href={startFlowHref(`/keo/?mon=${sport}`, mine)} className={`${siteBtn} gap-2 bg-bib text-[#2a0d00] hover:bg-[#ff8450] max-md:px-4`}><Users size={18} />Tìm kèo</Link>

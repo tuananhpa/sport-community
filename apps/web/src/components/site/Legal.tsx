@@ -1,3 +1,4 @@
+import { Named } from "@/components/brand";
 import { SiteFooter, SiteHeader } from "./chrome";
 
 export function Legal({ title, updated, sections }: { title: string; updated: string; sections: { h: string; p: string[] }[] }) {
@@ -14,7 +15,7 @@ export function Legal({ title, updated, sections }: { title: string; updated: st
             <section key={s.h} className="mb-10">
               <h2 className="text-[22px] font-semibold">{s.h}</h2>
               {s.p.map((p, i) => (
-                <p key={i} className="mt-3 text-[17px] leading-[1.6]">{p}</p>
+                <p key={i} className="mt-3 text-[17px] leading-[1.6]"><Named>{p}</Named></p>
               ))}
             </section>
           ))}

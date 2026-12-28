@@ -5,7 +5,7 @@
  */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { VENUES, venueBySlug, type Venue } from "./data";
+import { BRAND, VENUES, venueBySlug, type Venue } from "./data";
 import { useToast } from "./toast";
 import type { Booking, BookingStatus, Snapshot, SupportMessage } from "./types";
 
@@ -51,7 +51,7 @@ type Actions = {
   remind: (expenseId: string) => boolean;
 };
 
-const EMPTY: Snapshot = { me: null, sms: false, tg: false, mail: false, venues: VENUES, people: [], matches: [], invites: [], chats: [], messages: [], polls: [], bookings: [], notices: [], support: [], contact: {} };
+const EMPTY: Snapshot = { me: null, sms: false, tg: false, mail: false, venues: VENUES, people: [], matches: [], invites: [], chats: [], messages: [], polls: [], bookings: [], notices: [], support: [], contact: {}, brand: {} };
 const OFFLINE = "Chưa kết nối được máy chủ. Kiểm tra mạng rồi thử lại nhé.";
 
 type Answer = Extra & { snap?: Omit<Snapshot, "venues"> & { venues?: Venue[] }; venueTag?: string; rev?: number; same?: boolean; error?: string; code?: string };
@@ -79,7 +79,7 @@ export const useStore = create<State & Actions>()(
             useToast.getState().show(top.text);
             if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
               try {
-                new Notification("Sport Community", { body: top.text });
+                new Notification(get().brand.name ?? BRAND, { body: top.text });
               } catch {
                 // ignore browser restriction
               }
@@ -145,7 +145,7 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: "sportcom-v3",
-      partialize: (s) => ({ lastRead: s.lastRead, trusted: s.trusted, safetyWatch: s.safetyWatch, safetyLogs: s.safetyLogs, guestThread: s.guestThread, expenses: s.expenses }) as unknown as State & Actions,
+      partialize: (s) => ({ brand: s.brand, lastRead: s.lastRead, trusted: s.trusted, safetyWatch: s.safetyWatch, safetyLogs: s.safetyLogs, guestThread: s.guestThread, expenses: s.expenses }) as unknown as State & Actions,
       onRehydrateStorage: () => () => { try { localStorage.removeItem("sportcom-demo-v1"); } catch { /* storage is off */ } },
     },
   ),

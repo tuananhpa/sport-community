@@ -57,10 +57,10 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-/** A photo nobody shows any more. Only profile photos (`me-…`) are ever deleted this way. */
-export async function removePhoto(env: CloudinaryEnv, url: string): Promise<void> {
+/** A photo nobody shows any more. Only profile photos (`me-…`) are deleted this way, unless the admin asks for `any`. */
+export async function removePhoto(env: CloudinaryEnv, url: string, any = false): Promise<void> {
   const m = url.match(INSIDE);
-  if (!m || !cloudinaryReady(env) || !/(?:^|\/)me-[0-9a-f]{16}-[0-9a-f]{16}\.\w+$/.test(m[3])) return;
+  if (!m || !cloudinaryReady(env) || !(any || /(?:^|\/)me-[0-9a-f]{16}-[0-9a-f]{16}\.\w+$/.test(m[3]))) return;
   const public_id = `${FOLDER}${m[3].replace(/\.\w+$/, "")}`, timestamp = String(Math.floor(Date.now() / 1000));
   const signature = await sha1Hex(`invalidate=true&public_id=${public_id}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET!.trim()}`);
   const r = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(env.CLOUDINARY_CLOUD_NAME!.trim())}/image/destroy`, { method: "POST", body: new URLSearchParams({ public_id, timestamp, invalidate: "true", api_key: env.CLOUDINARY_API_KEY!.trim(), signature }) }).catch(() => null);

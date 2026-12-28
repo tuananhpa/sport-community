@@ -6,7 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { looksFake, normalizePhone } from "../src/lib/phone";
 import { cleanAnswers } from "../src/lib/assess";
-import { SPORTS, type SportId, type Venue } from "../src/lib/data";
+import { BRAND, SPORTS, type SportId, type Venue } from "../src/lib/data";
 import { RULE_SOURCES, venueSource } from "../src/lib/policy";
 import { askClaude } from "./assess";
 import { MAX_Q, claude, decide, type Ask } from "./chat";
@@ -345,9 +345,12 @@ async function images(req: Request, env: Env, url: URL): Promise<Response> {
   const mime = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? "image/jpeg" : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e ? "image/png" : String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12)) === "RIFFWEBP" ? "image/webp" : null;
   if (!mime) return json({ error: "Chỉ nhận ảnh JPG, PNG hoặc WEBP." }, 415);
   if (cloudinaryReady(env)) {
-    const uploaded = await uploadToCloudinary(env, bytes, mime, !admin && url.searchParams.get("for") === "me" ? `me-${await avatarMark(by)}-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}` : undefined);
+    const uploaded = await uploadToCloudinary(env, bytes, mime, url.searchParams.get("for") === "me" ? `me-${admin ? crypto.randomUUID().replace(/-/g, "").slice(0, 16) : await avatarMark(by)}-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}` : undefined);
     if (uploaded) {
-      return json({ url: insideUrl(uploaded.url), size: uploaded.size, at: Date.now(), by: admin ? "admin" : "user" });
+      const at = insideUrl(uploaded.url);
+      // Profile photos belong to their owner's page, not to the admin's list.
+      if (url.searchParams.get("for") !== "me") await site(env, "note-image", { url: at, size: uploaded.size, by });
+      return json({ url: at, size: uploaded.size, at: Date.now(), by: admin ? "admin" : "user" });
     }
   }
   return env.SITE.get(env.SITE.idFromName("site")).fetch(`https://site/image${admin ? "?admin=1" : ""}`, { method: "POST", headers: { "content-type": mime, "x-session": session(req) ?? "" }, body: bytes });
@@ -367,16 +370,18 @@ async function admin(req: Request, env: Env, run: Run): Promise<Response> {
   if (!(await adminGate(req, env))) return json({ error: "Mã admin không đúng.", code: "key" }, 401);
   const body = (await bodyOf(req)) ?? {};
   const done = await site(env, "admin", body);
-  if ((body.op === "del-user" || body.op === "drop-avatar") && done.ok) {
+  if (/^(del-user|drop-avatar|put-user|del-image)$/.test(String(body.op)) && done.ok) {
     const { gone, ...rest } = (await done.json()) as { gone?: string };
-    if (gone) run.waitUntil(removePhoto(env, gone));
+    if (gone) run.waitUntil(removePhoto(env, gone, body.op === "del-image"));
     return json(rest);
   }
   if (body.op !== "reply-inbox" || !done.ok) return done;
   const { mail: m, ...rest } = (await done.json()) as { mail?: { to: string; text: string } };
-  return json({ ...rest, mailed: !!m && (await mail(env, m.to, "Sport Community trả lời tin nhắn của bạn", m.text)) });
+  return json({ ...rest, mailed: !!m && (await mail(env, m.to, `${await siteName(env)} trả lời tin nhắn của bạn`, m.text, undefined, await siteName(env))) });
 }
 
+/** The name the admin gave the site, for the emails it sends. */
+const siteName = async (env: Env) => ((await (await site(env, "brand", {})).json()) as { name?: string }).name ?? BRAND;
 const tgSite = async <T>(env: Env, body: unknown) => (await (await site(env, "tg", body)).json()) as T;
 /** Makes a code for this number, keeps only its hash, and sends it to the chat that proved the number, or with no chat to the number itself. */
 async function codeTo(env: Env, chat: string | null, phone: string, own = false): Promise<"sent" | "wait" | "failed"> {
@@ -405,7 +410,7 @@ async function mailCodes(req: Request, env: Env, url: URL): Promise<Response> {
     if (!(await gate(env, "mail:all", { op: "request", max: mailCeiling(env), cooldown: 0 })).ok) return json({ error: "busy" }, 503);
     const code = newCode();
     await gate(env, box, { op: "arm", hash: await hmac(key, `${email}:${code}`) });
-    return (await sendMailCode(env, email, code)) ? json({ sent: true }) : json({ error: "mail" }, 502);
+    return (await sendMailCode(env, email, code, await siteName(env))) ? json({ sent: true }) : json({ error: "mail" }, 502);
   }
   if (url.pathname === "/api/mail/verify") {
     if (!(await gate(env, `mailtry:${ip}`, { op: "request", max: 60, cooldown: 0 })).ok) return json({ error: "too_many", retry: 3600 }, 429);

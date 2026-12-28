@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMotionValueEvent, useScroll } from "motion/react";
 import { Menu, X } from "lucide-react";
-import { Mark, useHydrated } from "@/components/ui";
+import { useHydrated } from "@/components/ui";
 import { useStore } from "@/lib/store";
-import { BRAND } from "@/lib/data";
+import { BrandName, Logo, Tagline } from "@/components/brand";
 import { startFlowHref } from "@/lib/flow";
 
 export const EASE = [0.22, 1, 0.36, 1] as const;
@@ -70,8 +70,8 @@ export function SiteHeader({ overlay }: { overlay?: boolean }) {
     >
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:px-5 md:h-[72px] md:px-10">
         <Link href="/" className="flex items-center gap-2 whitespace-nowrap text-[16px] sm:text-[17px] font-semibold tracking-[-0.01em]">
-          <Mark size={28} />
-          {BRAND}
+          <Logo size={28} dark={light} />
+          <BrandName />
         </Link>
         <nav aria-label="Trang giới thiệu" className="flex items-center gap-1 md:gap-2">
           {nav.map((n) => (
@@ -124,8 +124,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-[1360px]">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-6">
-            <Link href="/" className="font-display text-[clamp(34px,4.6vw,64px)] font-extrabold leading-[1]">{BRAND}</Link>
-            <p className="mt-4 max-w-[34ch] text-[18px] text-[#c4d4c0]">Tìm sân thể thao và người chơi cùng quanh bạn.</p>
+            <Link href="/" className="font-display text-[clamp(34px,4.6vw,64px)] font-extrabold leading-[1]"><BrandName /></Link>
+            <p className="mt-4 max-w-[34ch] text-[18px] text-[#c4d4c0]"><Tagline>Tìm sân thể thao và người chơi cùng quanh bạn.</Tagline></p>
           </div>
           <div className="grid grid-cols-2 gap-8 lg:col-span-6">
             {([["Người chơi", playerLinks], ["Chủ sân và hỗ trợ", ownerAndSupport]] as const).map(([title, links]) => (
@@ -142,7 +142,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/12 pt-6 text-[14px] text-[#a7bca4] lg:pr-36">
-          <span>© 2026 {BRAND} · Việt Nam</span>
+          <span>© 2026 <BrandName /> · Việt Nam</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link href="/privacy/" className="inline-flex min-h-11 items-center hover:text-white hover:underline underline-offset-4">Quyền riêng tư</Link>
             <Link href="/terms/" className="inline-flex min-h-11 items-center hover:text-white hover:underline underline-offset-4">Điều khoản</Link>

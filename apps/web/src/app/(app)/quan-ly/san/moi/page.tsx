@@ -9,6 +9,7 @@ import { uploadImage } from "@/lib/upload";
 import { minToHHMM } from "@/lib/pricing";
 import { useStore } from "@/lib/store";
 import { GoogleMap, type Spot } from "@/components/app/GoogleMap";
+import { BrandName } from "@/components/brand";
 import { RequireOwner } from "@/components/app/owner";
 import { formatPhone, normalizeContact, normalizePhone } from "@/lib/phone";
 import { thumb } from "@/lib/venue";
@@ -247,7 +248,7 @@ function Wizard() {
               <div><L id="dp">Tiền cọc</L><select id="dp" value={d.depositPercent} onChange={(e) => up({ depositPercent: +e.target.value })} className={field}>{[0, 20, 30, 50, 100].map((p) => <option key={p} value={p}>{p ? `${p}%` : "Không cọc"}</option>)}</select></div>
             </div>}
             <div><L id="cp">Khách hủy thì sao</L><textarea id="cp" rows={3} value={d.cancelPolicy} onChange={(e) => up({ cancelPolicy: e.target.value })} className={cx(field, "h-auto py-2.5")} /></div>
-            {d.priced && <p className="text-[14px] text-muted">Khách trả tiền tại sân. Sport Community không giữ tiền.</p>}
+            {d.priced && <p className="text-[14px] text-muted">Khách trả tiền tại sân. <BrandName /> không giữ tiền.</p>}
           </>
         )}
         {err && <p role="alert" className="text-bad-ink">{err}</p>}

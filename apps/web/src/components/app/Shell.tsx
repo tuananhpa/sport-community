@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, CalendarDays, LifeBuoy, IdCard, UserSearch, LayoutGrid, MapPin, MessagesSquare, ClipboardCheck, Store, User, Users, CalendarRange } from "lucide-react";
-import { BRAND } from "@/lib/data";
+import { BrandName, Logo } from "@/components/brand";
 import { useStore } from "@/lib/store";
 import { Live } from "@/components/Live";
 import { ProfileAsk } from "@/components/app/Flow";
 import { SafetyMonitor } from "@/components/app/SafetyMonitor";
 import { SAFETY_ALERT } from "@/lib/safety";
 import { ChatBot, ChatButton } from "@/components/ChatBot";
-import { Avatar, Mark, Slide, Toaster, cx } from "@/components/ui";
+import { Avatar, Slide, Toaster, cx } from "@/components/ui";
 
 const PLAYER = [
   { href: "/san/", label: "Tìm sân", icon: MapPin },
@@ -77,9 +77,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const Brand = ({ dark }: { dark?: boolean }) => (
     <Link href={admin ? "/quan-ly/" : "/san/"} className="flex items-center gap-2.5 min-w-0">
-      <Mark size={26} fg={dark ? "#3cc46e" : undefined} bg={dark ? "#0f2f23" : "#ffffff"} />
+      <Logo size={26} dark={dark} fg={dark ? "#3cc46e" : undefined} bg={dark ? "#0f2f23" : "#ffffff"} />
       <span className="min-w-0 leading-tight">
-        <span className="block font-semibold tracking-[-0.02em] truncate">{BRAND}</span>
+        <span className="block font-semibold tracking-[-0.02em] truncate"><BrandName /></span>
         {admin && <span className="block text-[12px] font-semibold text-white/75">Khu quản lý sân</span>}
       </span>
     </Link>

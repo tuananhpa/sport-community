@@ -30,14 +30,14 @@ export const isEmail = (x: string) => /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$
 export const cleanEmail = (x: unknown) => { const e = String(x ?? "").trim().toLowerCase(); return e.length <= 100 && isEmail(e) ? e : null; };
 /** Signs codes and proofs. Nothing more to set up, and a phone proof can never pass for an email one. */
 export const mailKey = (env: NotifyEnv & { OTP_SECRET?: string }) => hmac(env.OTP_SECRET || env.RESEND_API_KEY || env.GMAIL_APP_PASSWORD || "", "sport-community:mail");
-export const sendMailCode = (env: NotifyEnv, to: string, code: string) =>
-  mail(env, to, `${code} là mã Sport Community của bạn`, `Mã của bạn: ${code}\n\nNhập mã này trên trang Sport Community trong 5 phút.\nĐừng gửi mã cho ai. Nếu bạn không xin mã thì bỏ qua email này.`);
+export const sendMailCode = (env: NotifyEnv, to: string, code: string, name = "Sport Community") =>
+  mail(env, to, `${code} là mã ${name} của bạn`, `Mã của bạn: ${code}\n\nNhập mã này trên trang ${name} trong 5 phút.\nĐừng gửi mã cho ai. Nếu bạn không xin mã thì bỏ qua email này.`, undefined, name);
 
-export async function mail(env: NotifyEnv, to: string, subject: string, text: string, send: typeof fetch = fetch): Promise<boolean> {
+export async function mail(env: NotifyEnv, to: string, subject: string, text: string, send: typeof fetch = fetch, name = "Sport Community"): Promise<boolean> {
   if (!mailReady(env) || !isEmail(to)) return false;
   if (!resendReady(env)) {
     // Google shows an app password in groups of four, with spaces that are not part of it.
-    const r = await gmail(env.GMAIL_USER!.trim(), env.GMAIL_APP_PASSWORD!.replace(/\s/g, ""), to, subject, text);
+    const r = await gmail(env.GMAIL_USER!.trim(), env.GMAIL_APP_PASSWORD!.replace(/\s/g, ""), to, subject, text, { name });
     if (!r.ok) console.error(JSON.stringify({ at: "mail.failed", step: r.at, code: r.code }));
     return r.ok;
   }

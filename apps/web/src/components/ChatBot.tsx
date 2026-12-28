@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Clock, MessageCircleQuestion, X } from "lucide-react";
 import { useChat, type Line } from "@/lib/chat";
+import { Named } from "@/components/brand";
 import { RULES, RULE_SOURCES, venueSource } from "@/lib/policy";
 import { published, useStore } from "@/lib/store";
 import { cx } from "@/components/ui";
@@ -131,7 +132,7 @@ function Row({ l, last, show, send, busy }: { l: Line; last: boolean; show: (id:
     <div className="space-y-2">
       <Bubble who={l.who}>
         {l.who === "human" && <span className="mb-0.5 block text-[13px] font-semibold text-[#0b4a2a]">Người phụ trách trả lời</span>}
-        {l.text}
+        {l.who === "bot" && l.text ? <Named>{l.text}</Named> : l.text}
         {l.ticket && <span className="mt-1.5 flex items-center gap-1.5 text-[13px] text-warn-ink"><Clock size={14} />Đang chờ người quyết</span>}
         {!!l.sources?.length && (
           <span className="mt-1.5 block text-[13px] text-muted">

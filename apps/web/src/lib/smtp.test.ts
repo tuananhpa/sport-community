@@ -26,7 +26,7 @@ function server(over: Record<string, string | null> = {}) {
   };
   return { connect, lines, letter: () => text, closed: () => closed };
 }
-const send = (s: ReturnType<typeof server>, to = "minh@example.com", wait?: number) => gmail("trang@gmail.com", "abcdabcdabcdabcd", to, "123456 là mã Sport Community của bạn", "Mã của bạn: 123456\n.\nĐừng gửi mã cho ai.", s.connect, wait);
+const send = (s: ReturnType<typeof server>, to = "minh@example.com", wait?: number) => gmail("trang@gmail.com", "abcdabcdabcdabcd", to, "123456 là mã Sport Community của bạn", "Mã của bạn: 123456\n.\nĐừng gửi mã cho ai.", { connect: s.connect, wait });
 afterEach(() => vi.restoreAllMocks());
 
 describe("email through Gmail", () => {

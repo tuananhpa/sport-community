@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { DISTRICTS, distanceKm, sportById, type SportId } from "@/lib/data";
 import type { GooglePlace } from "../../../worker/places";
+import { BrandName } from "@/components/brand";
 import { zaloBtn } from "@/components/VenueCard";
 import { btn, card, cx } from "@/components/ui";
 
@@ -36,7 +37,7 @@ export function GooglePlaces({ sport, loc }: { sport: SportId | "all"; loc: { la
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="gg" className="text-xl font-semibold">Thêm sân từ <span translate="no">Google Maps</span></h2>
-          <p className="text-muted">{sportById(mon).name} ở {khu}. Các sân này chưa đăng trên Sport Community.</p>
+          <p className="text-muted">{sportById(mon).name} ở {khu}. Các sân này chưa đăng trên <BrandName />.</p>
         </div>
         {!now?.list && <button className={btn.primary} onClick={run} disabled={!!now && !now.error}><Search size={17} />{now && !now.error ? "Đang tìm…" : "Tìm trên Google"}</button>}
       </div>
